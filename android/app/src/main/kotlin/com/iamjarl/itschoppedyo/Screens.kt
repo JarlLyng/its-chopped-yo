@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -159,6 +160,7 @@ fun AppScreens(model: AppModel) {
         Screen.START -> StartScreen(model, doImport)
         Screen.FILE -> FileScreen(model)
         Screen.EDIT -> EditScreen(model)
+        Screen.SLICES -> SliceScreen(model)
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
         Screen.SETTINGS -> SettingsScreen(model)
@@ -440,16 +442,23 @@ private fun StartScreen(model: AppModel, doImport: () -> Unit) {
 private fun FileScreen(model: AppModel) {
     val context = LocalContext.current
     val saver = rememberLauncherForActivityResult(CreateAudioDocument) { uri -> uri?.let { model.saveTo(it) } }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { model.saveSlicesTo(it) } }
     val file = model.file
     val output = model.output
     val preset = model.preset
+    val sliceCount = output?.slices?.size ?: 0
 
     PanelScreen(bottom = {
         Pad(Modifier.weight(2f).height(64.dp), enabled = output != null, onClick = {
-            if (output != null) saver.launch(model.exportMime to output.file.name)
+            when {
+                output == null -> {}
+                sliceCount > 0 -> folderPicker.launch(null)
+                else -> saver.launch(model.exportMime to output.file.name)
+            }
         }) {
             Text(
-                "Save to a folder", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary,
+                if (sliceCount > 0) "Save $sliceCount slices" else "Save to a folder",
+                style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -471,7 +480,7 @@ private fun FileScreen(model: AppModel) {
                 }
             }
             Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
-                WaveformDisplay(output?.waveform ?: emptyList(), model.playing) { model.progress() }
+                WaveformDisplay(output?.waveform ?: emptyList(), model.playing, sliceMarks(output)) { model.progress() }
                 if (model.working) CircularProgressIndicator(color = Panel.displayText)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -550,16 +559,30 @@ private fun PresetKey(model: AppModel, preset: Preset, modifier: Modifier) {
     }
 }
 
+/** Hands out the file, or every slice when slicing is on. */
 private fun share(context: Context, output: Output) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output.file)
-    val send = Intent(Intent.ACTION_SEND).setType(AppModel.mimeFor(output.file.extension))
-        .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, null))
+    fun uri(f: java.io.File) = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
+    val send = if (output.slices.isEmpty()) {
+        Intent(Intent.ACTION_SEND).setType(AppModel.mimeFor(output.file.extension)).putExtra(Intent.EXTRA_STREAM, uri(output.file))
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).setType(AppModel.mimeFor(output.file.extension))
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(output.slices.map { uri(it.file) }))
+    }
+    context.startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }
 
-/** The output's waveform on the display, with a playhead while it plays. Display only. */
+/** Where the slices meet, as fractions of the result, for lines on the display. */
+private fun sliceMarks(output: Output?): List<Float> {
+    if (output == null || output.audio.frameCount == 0 || output.slices.size < 2) return emptyList()
+    return output.slices.drop(1).map { it.start.toFloat() / output.audio.frameCount }
+}
+
+/**
+ * The output's waveform on the display, with a playhead while it plays and a line where each slice
+ * starts. Display only.
+ */
 @Composable
-private fun WaveformDisplay(buckets: List<Pair<Float, Float>>, playing: Boolean, progress: () -> Float) {
+private fun WaveformDisplay(buckets: List<Pair<Float, Float>>, playing: Boolean, marks: List<Float> = emptyList(), progress: () -> Float) {
     var at by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(playing) {
         while (playing) {
@@ -578,6 +601,9 @@ private fun WaveformDisplay(buckets: List<Pair<Float, Float>>, playing: Boolean,
         buckets.forEachIndexed { i, (lo, hi) ->
             val x = i * w + w / 2
             drawLine(Panel.displayText, Offset(x, mid - hi * mid), Offset(x, mid - lo * mid + 1f), strokeWidth = maxOf(1f, w * 0.6f))
+        }
+        marks.forEach { m ->
+            drawLine(Panel.displayText3, Offset(size.width * m, 0f), Offset(size.width * m, size.height), strokeWidth = 1.dp.toPx())
         }
         if (playing) {
             val x = size.width * at
@@ -676,14 +702,16 @@ private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
             Spacer(Modifier.height(DesignTokens.Spacing.xxl))
             model.saved?.let { Text(it, style = mono(Size.sm), color = Panel.displayText) }
             if (output != null && preset != null) {
+                val what = if (model.savedCount > 1) "${model.savedCount} FILES" else Describe.size(output.bytes.size.toLong())
                 Text(
-                    Describe.outLine(output.audio, preset.bits, preset.format).removePrefix("OUT ") + " · " + Describe.size(output.bytes.size.toLong()),
+                    Describe.outLine(output.audio, preset.bits, preset.format).removePrefix("OUT ") + " · " + what,
                     style = mono(Size.sm), color = Panel.displayText2,
                 )
             }
         }
         Text(
-            "Put the file on your sampler the way its manual says: a card, USB or the maker's transfer app.",
+            if (model.savedCount > 1) "Put the files on your sampler the way its manual says: a card, USB or the maker's transfer app."
+            else "Put the file on your sampler the way its manual says: a card, USB or the maker's transfer app.",
             style = ui(Size.sm), color = DesignTokens.Palette.Text.secondary,
         )
     }
@@ -1073,5 +1101,106 @@ private fun TrimDisplay(
                 size = androidx.compose.ui.geometry.Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()),
             )
         }
+    }
+}
+
+// ---- Slices (Pro)
+
+/**
+ * Pro: cut the result into equal slices (spec section 9), after trim, fades and normalize. Reached
+ * from the SLICE key on the file screen (only in debug builds until purchases exist). Save on the
+ * file screen then writes a folder of numbered files, and Share hands out all of them. The same
+ * screen and words as SliceView on iOS.
+ */
+@Composable
+private fun SliceScreen(model: AppModel) {
+    val output = model.output
+    val count = model.sliceCount
+    PanelScreen(bottom = {
+        Pad(Modifier.weight(2f).height(64.dp), onClick = { model.stop(); model.back() }) {
+            Text("Done", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        }
+        Key(
+            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = count != null,
+            onClick = { model.stop(); model.updateSlices(null) },
+        ) {
+            Text("Off", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+        }
+    }) {
+        PanelHeader("SLICE", model.file?.name ?: "") { model.stop(); model.back() }
+
+        DisplayPanel {
+            Row(Modifier.fillMaxWidth()) {
+                Text(count?.let { "SLICES $it" } ?: "SLICES OFF", style = mono(Size.xs), color = Panel.displayText)
+                Spacer(Modifier.weight(1f))
+                val first = output?.slices?.firstOrNull()
+                if (output != null && first != null) {
+                    Text("EACH ${Describe.shortDuration(first.end - first.start, output.audio.sampleRate)}", style = mono(Size.xs), color = Panel.displayText)
+                }
+            }
+            val playingSlice = model.playingSlice
+            Box(
+                Modifier.fillMaxWidth().height(120.dp)
+                    .semantics { contentDescription = count?.let { "$it slices. Tap a slice to play it." } ?: "Slicing off" }
+                    .pointerInput(output) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                            val o = output ?: return@awaitEachGesture
+                            if (o.slices.isEmpty() || o.audio.frameCount == 0) return@awaitEachGesture
+                            val f = ((up.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * o.audio.frameCount).toInt()
+                            val k = o.slices.indexOfFirst { f >= it.start && f < it.end }.let { if (it < 0) o.slices.lastIndex else it }
+                            down.consume()
+                            model.playSlice(k)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (output != null && playingSlice != null && playingSlice in output.slices.indices && output.audio.frameCount > 0) {
+                    val sl = output.slices[playingSlice]
+                    Canvas(Modifier.fillMaxSize()) {
+                        val x0 = size.width * sl.start / output.audio.frameCount
+                        val x1 = size.width * sl.end / output.audio.frameCount
+                        drawRect(Panel.displayDim, topLeft = Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(x1 - x0, size.height))
+                    }
+                }
+                WaveformDisplay(output?.waveform ?: emptyList(), model.playing, sliceMarks(output)) { model.progress() }
+                if (model.working) CircularProgressIndicator(color = Panel.displayText)
+            }
+            val first = output?.slices?.firstOrNull()
+            val last = output?.slices?.lastOrNull()
+            Text(
+                when {
+                    playingSlice != null -> "PLAYING ${if (playingSlice + 1 < 10) "0" else ""}${playingSlice + 1}"
+                    first != null && last != null -> "${first.file.name} … ${last.file.name}".uppercase()
+                    count == null -> "ONE FILE"
+                    else -> " "
+                },
+                style = mono(Size.xs), color = Panel.displayText2,
+            )
+        }
+
+        SilkLabel("SLICES")
+        val steps: List<Int?> = listOf<Int?>(null) + Edit.sliceSteps
+        val i = steps.indexOf(count).coerceAtLeast(0)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Key(
+                Modifier.size(56.dp).semantics { contentDescription = "Fewer slices" },
+                enabled = i > 0, onClick = { model.stop(); model.updateSlices(steps[i - 1]) },
+            ) { Text("−", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+            Text(
+                count?.toString() ?: "OFF", style = mono(Size.xl), textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                color = if (count == null) DesignTokens.Palette.Text.tertiary else DesignTokens.Palette.Text.primary,
+            )
+            Key(
+                Modifier.size(56.dp).semantics { contentDescription = "More slices" },
+                enabled = i < steps.lastIndex, onClick = { model.stop(); model.updateSlices(steps[i + 1]) },
+            ) { Text("+", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+        }
+        Text(
+            "Cuts the result into equal parts after trim, fade and normalize. Save writes them into one folder as numbered files.",
+            style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        )
+        model.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
     }
 }

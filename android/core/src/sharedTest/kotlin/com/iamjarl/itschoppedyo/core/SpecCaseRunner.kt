@@ -70,7 +70,7 @@ object SpecCaseRunner {
             "slices" -> {
                 val a = Processing.process(input(inputs[0]), s)
                 Processing.slices(a, c.getInt("slices")).mapIndexed { k, p ->
-                    "%s_%02d.%s".format(id, k + 1, ext) to Processing.encode(p, s)
+                    Edit.sliceFileName(id, k, s.format) to Processing.encode(p, s)
                 }.toMap()
             }
             "chain" -> {
