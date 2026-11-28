@@ -73,6 +73,18 @@ public struct Edit: Equatable {
         return "\(base)_\(n < 10 ? "0" : "")\(n).\(AudioFile.fileExtension(format))"
     }
 
+    /// The slot counts a chain of `count` files can have (spec section 10: at least one slot per file):
+    /// the file count itself, then the counts samplers often slice by that are larger.
+    public static func chainSlotSteps(count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        return [count] + [2, 4, 8, 16, 32, 64].filter { $0 > count }
+    }
+
+    /// The chain's file: "kick_chain.wav", named after the first file in it.
+    public static func chainFileName(_ base: String, format: OutputFormat) -> String {
+        "\(base)_chain.\(AudioFile.fileExtension(format))"
+    }
+
     /// "OFF", "10 MS", "1 S", "2 S".
     public static func msLabel(_ ms: Int) -> String {
         if ms == 0 { return "OFF" }

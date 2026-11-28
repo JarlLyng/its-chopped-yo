@@ -84,8 +84,10 @@ milliseconds (one curve for both) and normalizes to the spec's targets. The seco
 (`SliceView.swift`, `SliceScreen`), cuts the result into 2 to 64 equal slices (spec section 9); a tap
 on the display plays one, and Save writes a folder "<name> slices" with the numbered files (iOS:
 one folder document; Android: a folder created in the one the user picks), Share hands out all of
-them. Both open only in debug builds (`proUnlocked`) until purchases exist; release builds still
-show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
+them. The third, Chain (`ChainView.swift`, `ChainScreen`), joins several files in equal slots
+(spec section 10) with the preset only: add files, move them up or down, more slots than files,
+a tap on a slot plays its file, and Save writes one file "<first name>_chain". All three open only
+in debug builds (`proUnlocked`) until purchases exist; release builds still show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
@@ -102,9 +104,9 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro yet: purchases are not wired. Trim, fade, normalize and slices have a screen in debug
-  builds only; record, batch, chains and own presets have none. The core can chain; the app does
-  not offer it.
+- No Pro yet: purchases are not wired. Trim, fade, normalize, slices and chains have a screen in
+  debug builds only; record, batch and own presets have none. A chain uses the preset alone, not
+  trim, fades or normalize.
 - Only WAV and AIFF in (the owner's decision for the first version): no MP3, M4A, FLAC or CAF. No
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).
 - No crash reports yet (decided, not built; see Conventions).

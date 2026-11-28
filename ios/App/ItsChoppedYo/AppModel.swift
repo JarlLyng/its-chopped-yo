@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, edit, slices, presets, saved, settings, selfTest
+    case file, edit, slices, chain, presets, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -89,10 +89,10 @@ final class AppModel {
     var path: [Route] = []
 
     var presetID: String {
-        didSet { UserDefaults.standard.set(presetID, forKey: "presetID"); reprocess() }
+        didSet { UserDefaults.standard.set(presetID, forKey: "presetID"); reprocess(); rebuildChain() }
     }
     var dither: Bool {
-        didSet { UserDefaults.standard.set(dither, forKey: "dither"); reprocess() }
+        didSet { UserDefaults.standard.set(dither, forKey: "dither"); reprocess(); rebuildChain() }
     }
 
     var file: LoadedFile?
@@ -111,6 +111,24 @@ final class AppModel {
     private(set) var playingSlice: Int?
     /// How many files the last save wrote: 1, or the number of slices.
     var savedCount = 1
+    /// The line under SAVED, and what Share hands out there, set when something is saved.
+    var savedSummary: String?
+    var savedShareURLs: [URL] = []
+
+    /// Where the system's file picker sends what the user picks.
+    enum ImportTarget { case file, chain }
+    var importTarget = ImportTarget.file
+
+    // The chain (spec section 10): files in order, slots, and the joined result.
+    private(set) var chainFiles: [LoadedFile] = []
+    /// How many slots, or nil for one per file.
+    private(set) var chainSlots: Int?
+    var chainOutput: Output?
+    var chainWorking = false
+    var chainError: String?
+    /// Whether the player is playing the chain, not the file screen's result.
+    private(set) var playingChain = false
+    private var chainGeneration = 0
 
     /// Pro tools that have a screen open in debug builds, so they can be tried before purchases
     /// exist. Release builds show the Pro sheet for all of them.
@@ -261,6 +279,8 @@ final class AppModel {
             path.append(.edit)
         } else if Self.proUnlocked, f == .slices {
             path.append(.slices)
+        } else if Self.proUnlocked, f == .chain {
+            path.append(.chain)
         } else {
             pro = f
         }
@@ -269,6 +289,7 @@ final class AppModel {
     /// Whether a tool is in use on the current file, for its LED.
     func isActive(_ f: ProFeature) -> Bool {
         switch f {
+        case .chain: return !chainFiles.isEmpty
         case .trim: return edit.isTrimmed
         case .fade: return edit.hasFade
         case .normalize: return edit.normalizeDB != nil
@@ -312,18 +333,33 @@ final class AppModel {
     func togglePlay() {
         if playing { stop(); return }
         guard let output else { return }
-        play(output.url, slice: nil)
+        play(output.url, slice: nil, chain: false)
     }
 
     /// Plays one slice, or stops if that slice is already playing.
     func playSlice(_ k: Int) {
-        if playing && playingSlice == k { stop(); return }
+        if playing && !playingChain && playingSlice == k { stop(); return }
         guard let output, output.slices.indices.contains(k) else { return }
         stop()
-        play(output.slices[k].url, slice: k)
+        play(output.slices[k].url, slice: k, chain: false)
     }
 
-    private func play(_ url: URL, slice: Int?) {
+    /// Plays the whole chain, or stops it.
+    func toggleChainPlay() {
+        if playing { stop(); return }
+        guard let chainOutput else { return }
+        play(chainOutput.url, slice: nil, chain: true)
+    }
+
+    /// Plays the file in one slot of the chain, or stops if that slot is already playing.
+    func playSlot(_ k: Int) {
+        if playing && playingChain && playingSlice == k { stop(); return }
+        guard let chainOutput, chainOutput.slices.indices.contains(k) else { return }
+        stop()
+        play(chainOutput.slices[k].url, slice: k, chain: true)
+    }
+
+    private func play(_ url: URL, slice: Int?, chain: Bool) {
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
             try AVAudioSession.sharedInstance().setActive(true)
@@ -333,6 +369,7 @@ final class AppModel {
             player = p
             playing = true
             playingSlice = slice
+            playingChain = chain
         } catch {
             self.error = "Could not play the file."
         }
@@ -343,13 +380,15 @@ final class AppModel {
         player = nil
         playing = false
         playingSlice = nil
+        playingChain = false
     }
 
     /// How far playback has come across the whole result, 0 to 1, for the playhead on the display.
     func progress() -> Double {
         guard let player, player.duration > 0 else { return 0 }
         let p = player.currentTime / player.duration
-        guard let k = playingSlice, let o = output, o.slices.indices.contains(k), o.audio.frameCount > 0 else { return p }
+        guard let k = playingSlice, let o = playingChain ? chainOutput : output,
+              o.slices.indices.contains(k), o.audio.frameCount > 0 else { return p }
         let s = o.slices[k]
         return (Double(s.start) + p * Double(s.end - s.start)) / Double(o.audio.frameCount)
     }
@@ -361,9 +400,141 @@ final class AppModel {
         case .success(let url):
             saved = url.lastPathComponent
             savedCount = max(output?.slices.count ?? 0, 1)
+            if let output, let preset {
+                let what = savedCount > 1 ? "\(savedCount) FILES" : Describe.size(output.data.count)
+                savedSummary = String(Describe.outLine(output.audio, bits: preset.bits, format: preset.format).dropFirst(4)) + " · " + what
+            }
+            savedShareURLs = shareURLs
             if path.last != .saved { path.append(.saved) }
         case .failure(let e):
             if (e as NSError).code != NSUserCancelledError { error = "Could not save the file." }
+        }
+    }
+
+    func didSaveChain(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            saved = url.lastPathComponent
+            savedCount = 1
+            if let o = chainOutput, let preset {
+                savedSummary = String(Describe.outLine(o.audio, bits: preset.bits, format: preset.format).dropFirst(4))
+                    + " · \(chainSlotCount) SLOTS"
+                savedShareURLs = [o.url]
+            }
+            if path.last != .saved { path.append(.saved) }
+        case .failure(let e):
+            if (e as NSError).code != NSUserCancelledError { chainError = "Could not save the chain." }
+        }
+    }
+
+    // MARK: Chain
+
+    /// The slots in use: the chosen count, or one per file.
+    var chainSlotCount: Int { chainSlots ?? chainFiles.count }
+
+    /// Adds the picked files to the end of the chain. Files that cannot be read are skipped and named.
+    func addToChain(_ urls: [URL]) {
+        var skipped: [String] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let audio = try AudioFile.read(Array(try Data(contentsOf: url)))
+                chainFiles.append(LoadedFile(name: url.deletingPathExtension().lastPathComponent, audio: audio,
+                                             waveform: []))
+            } catch {
+                skipped.append(url.lastPathComponent)
+            }
+        }
+        chainError = skipped.isEmpty ? nil : "Skipped, not a WAV or AIFF file this app can read: \(skipped.joined(separator: ", "))."
+        if let n = chainSlots, n < chainFiles.count { chainSlots = nil }
+        rebuildChain()
+    }
+
+    /// Moves a file one place up (-1) or down (+1).
+    func moveInChain(_ i: Int, by d: Int) {
+        let j = i + d
+        guard chainFiles.indices.contains(i), chainFiles.indices.contains(j) else { return }
+        chainFiles.swapAt(i, j)
+        rebuildChain()
+    }
+
+    func removeFromChain(_ i: Int) {
+        guard chainFiles.indices.contains(i) else { return }
+        chainFiles.remove(at: i)
+        if chainFiles.isEmpty { chainSlots = nil }
+        rebuildChain()
+    }
+
+    func clearChain() {
+        stop()
+        chainFiles = []
+        chainSlots = nil
+        chainError = nil
+        rebuildChain()
+    }
+
+    /// Slots: nil for one per file, or a count from `Edit.chainSlotSteps`.
+    func setChainSlots(_ n: Int?) {
+        chainSlots = n == chainFiles.count ? nil : n
+        rebuildChain()
+    }
+
+    /// Joins the chain with the current preset (spec section 10). Trim, fades and normalize belong to
+    /// the file screen and are not used here. A newer run wins over an older one.
+    func rebuildChain() {
+        if playingChain { stop() }
+        chainGeneration += 1
+        let run = chainGeneration
+        guard let preset, !chainFiles.isEmpty else {
+            chainOutput = nil
+            chainWorking = false
+            return
+        }
+        let settings = preset.settings(dither: dither)
+        let files = chainFiles
+        let slots = chainSlots
+        chainWorking = true
+        Task.detached(priority: .userInitiated) {
+            let result: Result<Output, Error>
+            do {
+                let items = try files.map { try Processing.process($0.audio, settings) }
+                let chained = try Processing.chain(items, slots: slots)
+                let data = Data(try Processing.encode(chained, settings))
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("chain", isDirectory: true)
+                try? FileManager.default.removeItem(at: dir)
+                let slotDir = dir.appendingPathComponent("slots", isDirectory: true)
+                try FileManager.default.createDirectory(at: slotDir, withIntermediateDirectories: true)
+                let url = dir.appendingPathComponent(Edit.chainFileName(files[0].name, format: settings.format))
+                try data.write(to: url)
+                // Each slot's file on its own, to play from the display.
+                let size = items.map(\.frameCount).max() ?? 0
+                var slotFiles: [SliceFile] = []
+                for (j, item) in items.enumerated() {
+                    let d = Data(try Processing.encode(item, settings))
+                    let u = slotDir.appendingPathComponent("slot_\(j).\(AudioFile.fileExtension(settings.format))")
+                    try d.write(to: u)
+                    slotFiles.append(SliceFile(url: u, data: d, start: j * size, end: j * size + item.frameCount))
+                }
+                result = .success(Output(audio: chained, url: url, data: data,
+                                         waveform: Waveform.buckets(chained, count: 160), slices: slotFiles))
+            } catch {
+                result = .failure(error)
+            }
+            await MainActor.run {
+                guard run == self.chainGeneration else { return }
+                self.chainWorking = false
+                switch result {
+                case .success(let o):
+                    self.chainOutput = o
+                    if self.chainError?.hasPrefix("A stereo preset") == true { self.chainError = nil }
+                case .failure(let e):
+                    self.chainOutput = nil
+                    self.chainError = (e as? ChoppedError) == .chainMismatch
+                        ? "A stereo preset keeps each file as it is, so mono and stereo files cannot share a chain. Pick a mono preset to mix them all to mono."
+                        : "Could not join these files."
+                }
+            }
         }
     }
 

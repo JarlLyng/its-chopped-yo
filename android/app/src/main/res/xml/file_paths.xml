@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Share hands out only the converted file in cache/out/, nothing else. -->
+<!-- Share hands out only what the app made: the converted file and slices in cache/out/, and the
+     chain in cache/chain/. Nothing else. -->
 <paths>
     <cache-path name="out" path="out/" />
+    <cache-path name="chain" path="chain/" />
 </paths>

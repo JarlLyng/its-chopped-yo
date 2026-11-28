@@ -20,6 +20,7 @@ struct RootView: View {
                     case .file: FileView()
                     case .edit: EditView()
                     case .slices: SliceView()
+                    case .chain: ChainView(importing: $importing)
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()
@@ -30,7 +31,8 @@ struct RootView: View {
         .environment(model)
         .tint(DesignTokens.Palette.primary)
         .fileImporter(isPresented: $importing, allowedContentTypes: importTypes, allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { model.open(urls) }
+            guard case .success(let urls) = result else { return }
+            if model.importTarget == .chain { model.addToChain(urls) } else { model.open(urls) }
         }
         .onOpenURL { model.load($0) }
         .sheet(item: $model.pro) { ProSheet(feature: $0) }
@@ -75,6 +77,7 @@ struct StartView: View {
             .accessibilityLabel("No file open. Reads WAV and AIFF.")
 
             Button {
+                model.importTarget = .file
                 importing = true
             } label: {
                 VStack(alignment: .leading) {
@@ -248,7 +251,7 @@ struct FileView: View {
                 .buttonStyle(PadStyle())
                 .disabled(model.output == nil)
                 .accessibilityIdentifier("saveButton")
-                ShareKey().frame(maxWidth: 120)
+                ShareKey(urls: model.shareURLs).frame(maxWidth: 120)
             }
         }
         .fileExporter(
@@ -272,12 +275,13 @@ func sliceMarks(_ output: Output?) -> [Double] {
     return o.slices.dropFirst().map { Double($0.start) / Double(o.audio.frameCount) }
 }
 
+/// Share: the given files, or nothing while there are none.
 struct ShareKey: View {
-    @Environment(AppModel.self) private var model
+    var urls: [URL]
 
     var body: some View {
-        if model.output != nil {
-            ShareLink(items: model.shareURLs) {
+        if !urls.isEmpty {
+            ShareLink(items: urls) {
                 Label("Share", systemImage: "square.and.arrow.up")
                     .font(.token(.base).weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 64)
@@ -438,10 +442,8 @@ struct SavedView: View {
                 Rectangle().fill(Panel.displayText).frame(height: 8).clipShape(Capsule())
                 Spacer(minLength: DesignTokens.Spacing.xxl)
                 if let saved = model.saved { Text(saved) }
-                if let output = model.output, let preset = model.preset {
-                    let what = model.savedCount > 1 ? "\(model.savedCount) FILES" : Describe.size(output.data.count)
-                    Text(String(Describe.outLine(output.audio, bits: preset.bits, format: preset.format).dropFirst(4)) + " · " + what)
-                        .foregroundStyle(Panel.displayText2)
+                if let summary = model.savedSummary {
+                    Text(summary).foregroundStyle(Panel.displayText2)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -455,6 +457,7 @@ struct SavedView: View {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 Button {
                     model.newFile()
+                    model.importTarget = .file
                     importing = true
                 } label: {
                     Label("New file", systemImage: "square.and.arrow.down")
@@ -462,7 +465,7 @@ struct SavedView: View {
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
                 .buttonStyle(PadStyle())
-                ShareKey().frame(maxWidth: 120)
+                ShareKey(urls: model.savedShareURLs).frame(maxWidth: 120)
             }
         }
     }

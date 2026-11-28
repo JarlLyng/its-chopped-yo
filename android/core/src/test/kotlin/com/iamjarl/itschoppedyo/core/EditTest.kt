@@ -85,6 +85,16 @@ class EditTest {
     }
 
     @Test
+    fun chainSlotsAndName() {
+        assertEquals(listOf(3, 4, 8, 16, 32, 64), Edit.chainSlotSteps(3))
+        assertEquals(listOf(8, 16, 32, 64), Edit.chainSlotSteps(8))
+        assertEquals(listOf(70), Edit.chainSlotSteps(70))
+        assertEquals(emptyList<Int>(), Edit.chainSlotSteps(0))
+        assertEquals("kick_chain.wav", Edit.chainFileName("kick", OutputFormat.WAV))
+        assertEquals("kick_chain.aif", Edit.chainFileName("kick", OutputFormat.AIFF))
+    }
+
+    @Test
     fun labels() {
         assertEquals(
             listOf("OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"),

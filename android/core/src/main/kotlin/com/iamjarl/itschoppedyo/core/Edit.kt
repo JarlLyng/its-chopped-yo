@@ -75,6 +75,16 @@ data class Edit(
             return "${base}_${if (n < 10) "0" else ""}$n.${AudioFile.fileExtension(format)}"
         }
 
+        /**
+         * The slot counts a chain of [count] files can have (spec section 10: at least one slot per
+         * file): the file count itself, then the counts samplers often slice by that are larger.
+         */
+        fun chainSlotSteps(count: Int): List<Int> =
+            if (count <= 0) emptyList() else listOf(count) + listOf(2, 4, 8, 16, 32, 64).filter { it > count }
+
+        /** The chain's file: "kick_chain.wav", named after the first file in it. */
+        fun chainFileName(base: String, format: OutputFormat): String = "${base}_chain.${AudioFile.fileExtension(format)}"
+
         /** "OFF", "10 MS", "1 S", "2 S". */
         fun msLabel(ms: Int): String {
             if (ms == 0) return "OFF"
