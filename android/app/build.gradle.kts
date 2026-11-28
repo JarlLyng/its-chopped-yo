@@ -8,7 +8,12 @@ plugins {
 
 android {
     namespace = "com.iamjarl.itschoppedyo"
-    compileSdk = 37
+    // 37.1: Compose 1.13 needs a minor API level of 37 (Android's minor SDK releases).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.iamjarl.itschoppedyo"
