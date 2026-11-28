@@ -114,9 +114,11 @@ struct ProTag: View {
 }
 
 /// A key on the panel. A selected key gets a primary border; its LED is drawn by the content.
+/// A disabled key is dimmed, as on Android.
 struct KeyStyle: ButtonStyle {
     var selected = false
     var radius: CGFloat = DesignTokens.Radius.md
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -125,7 +127,7 @@ struct KeyStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: radius)
                     .strokeBorder(selected ? DesignTokens.Palette.primary : Panel.keyBorder, lineWidth: selected ? 2 : 1)
             )
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.muted : 1)
+            .opacity(!enabled ? DesignTokens.Opacity.disabled : configuration.isPressed ? DesignTokens.Opacity.muted : 1)
             .contentShape(RoundedRectangle(cornerRadius: radius))
     }
 }

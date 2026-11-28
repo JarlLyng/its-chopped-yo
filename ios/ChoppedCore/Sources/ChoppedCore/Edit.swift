@@ -1,0 +1,80 @@
+/// The edits Pro adds on the file screen: trim, fades and normalize, as the user sets them. They
+/// become Settings for the run (spec sections 4 to 6). The same values and rules as Edit.kt, so a
+/// gesture or a key gives the same frames on both platforms.
+public struct Edit: Equatable {
+    /// The first frame kept, in the input's frames.
+    public var trimStart: Int = 0
+    /// The frame after the last one kept, or nil for the end of the file.
+    public var trimEnd: Int?
+    public var fadeInMS: Int = 0
+    public var fadeOutMS: Int = 0
+    /// One curve for both fades.
+    public var curve: FadeCurve = .linear
+    /// A target from `normalizeSteps`, or nil for no normalize.
+    public var normalizeDB: Double?
+
+    public init() {}
+
+    public var isEmpty: Bool { self == Edit() }
+    public var isTrimmed: Bool { trimStart > 0 || trimEnd != nil }
+    public var hasFade: Bool { fadeInMS > 0 || fadeOutMS > 0 }
+
+    /// The fade lengths the keys step through, in milliseconds. 0 is off.
+    public static let fadeSteps = [0, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]
+
+    /// The normalize targets the keys offer, all in the spec's table (section 6).
+    public static let normalizeSteps: [Double] = [0.0, -0.1, -0.3, -0.5, -1.0, -3.0, -6.0]
+
+    /// Milliseconds to frames at a sample rate, rounded down.
+    public static func msToFrames(_ ms: Int, sampleRate: Int) -> Int {
+        ms * sampleRate / 1000
+    }
+
+    /// The preset's settings with these edits added. `frames` and `sampleRate` are the input's.
+    public func apply(to settings: Settings, frames: Int, sampleRate: Int) -> Settings {
+        var s = settings
+        if isTrimmed { s.trim = (start: trimStart, end: trimEnd ?? frames) }
+        if fadeInMS > 0 { s.fadeIn = Fade(frames: Edit.msToFrames(fadeInMS, sampleRate: sampleRate), curve: curve) }
+        if fadeOutMS > 0 { s.fadeOut = Fade(frames: Edit.msToFrames(fadeOutMS, sampleRate: sampleRate), curve: curve) }
+        s.normalizeDB = normalizeDB
+        return s
+    }
+
+    /// The nearest zero crossing to `frame`, at most `radius` frames away, or `frame` if there is
+    /// none. A crossing is a frame where the sum of the channels is zero or has changed sign from
+    /// the frame before. The start and the end of the file always count. Earlier wins a tie.
+    public static func snap(_ a: Audio, frame: Int, radius: Int) -> Int {
+        let n = a.frameCount
+        let f = min(max(frame, 0), n)
+        if f == 0 || f == n { return f }
+        func sum(_ i: Int) -> Double {
+            var s = 0.0
+            for ch in a.channels { s = s + ch[i] }
+            return s
+        }
+        func crossing(_ i: Int) -> Bool {
+            if i == 0 || i == n { return true }
+            let p = sum(i - 1), q = sum(i)
+            return q == 0 || (p < 0 && q > 0) || (p > 0 && q < 0)
+        }
+        for d in 0...max(radius, 0) {
+            if f - d >= 0, crossing(f - d) { return f - d }
+            if d > 0, f + d <= n, crossing(f + d) { return f + d }
+        }
+        return f
+    }
+
+    /// "OFF", "10 MS", "1 S", "2 S".
+    public static func msLabel(_ ms: Int) -> String {
+        if ms == 0 { return "OFF" }
+        if ms < 1000 { return "\(ms) MS" }
+        let tenths = ms / 100
+        return tenths % 10 == 0 ? "\(tenths / 10) S" : "\(tenths / 10).\(tenths % 10) S"
+    }
+
+    /// -0.3 → "-0.3", 0 → "0.0".
+    public static func dbLabel(_ db: Double) -> String {
+        let tenths = Int((abs(db) * 10 + 0.5).rounded(.down))
+        return "\(db < 0 && tenths != 0 ? "-" : "")\(tenths / 10).\(tenths % 10)"
+    }
+}

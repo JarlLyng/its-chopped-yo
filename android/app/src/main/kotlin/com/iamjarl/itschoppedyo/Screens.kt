@@ -13,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -47,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,8 +59,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -77,12 +82,17 @@ import androidx.core.content.FileProvider
 import com.iamjarl.design.DesignTokens
 import com.iamjarl.design.DesignTokens.ColorToken
 import com.iamjarl.itschoppedyo.core.Describe
+import com.iamjarl.itschoppedyo.core.Edit
+import com.iamjarl.itschoppedyo.core.FadeCurve
 import com.iamjarl.itschoppedyo.core.OutputFormat
 import com.iamjarl.itschoppedyo.core.Preset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /*
  * "The panel": the app looks like a small piece of studio gear. A display that is always dark sits
@@ -148,6 +158,7 @@ fun AppScreens(model: AppModel) {
     when (model.screen) {
         Screen.START -> StartScreen(model, doImport)
         Screen.FILE -> FileScreen(model)
+        Screen.EDIT -> EditScreen(model)
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
         Screen.SETTINGS -> SettingsScreen(model)
@@ -303,17 +314,20 @@ private fun PanelHeader(label: String, title: String, back: (() -> Unit)?) {
     }
 }
 
-/** A Pro tool as a key: dark LED, the Pro tag, a tap opens the Pro sheet. */
+/**
+ * A Pro tool as a key: the Pro tag, a tap opens the Pro sheet (or the tool's screen in a debug
+ * build), and the LED is lit while the tool is in use on the file.
+ */
 @Composable
 private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, sub: String? = null) {
     Key(
         modifier.semantics { contentDescription = "${feature.title}, part of Pro" },
         radius = if (sub == null) DesignTokens.Radius.md else DesignTokens.Radius.lg - 2.dp,
-        onClick = { model.pro = feature },
+        onClick = { model.openTool(feature) },
     ) {
         Column(Modifier.padding(DesignTokens.Spacing.sm + 2.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Led(false, if (sub == null) 8.dp else 10.dp)
+                Led(model.isActive(feature), if (sub == null) 8.dp else 10.dp)
                 Spacer(Modifier.weight(1f))
                 if (sub != null) ProTag()
             }
@@ -843,5 +857,221 @@ private fun SelfTestScreen(model: AppModel) {
             "Converts every test file on this phone and checks that each result is exactly what the reference gives, byte for byte.",
             style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
         )
+    }
+}
+
+// ---- Edit (Pro)
+
+/**
+ * Pro: trim, fade and normalize on the open file. Reached from the EDIT keys on the file screen
+ * (only in debug builds until purchases exist). Every change runs the file again, so PLAY on the
+ * file screen plays the edited result. The same screen and words as EditView on iOS.
+ */
+@Composable
+private fun EditScreen(model: AppModel) {
+    val file = model.file
+    PanelScreen(bottom = {
+        Pad(Modifier.weight(2f).height(64.dp), onClick = { model.back() }) {
+            Text("Done", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        }
+        Key(
+            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = !model.edit.isEmpty,
+            onClick = { model.updateEdit(Edit()) },
+        ) {
+            Text("Reset all", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+        }
+    }) {
+        PanelHeader("EDIT", file?.name ?: "") { model.back() }
+        if (file != null) Editor(model, file)
+    }
+}
+
+@Composable
+private fun Editor(model: AppModel, file: LoadedFile) {
+    val n = file.audio.frameCount
+    val rate = file.audio.sampleRate
+    val edit = model.edit
+    // While a finger moves a trim handle; written to the model when it lifts, so the file is
+    // processed once per drag, not once per movement.
+    var liveStart by remember(file) { mutableStateOf<Int?>(null) }
+    var liveEnd by remember(file) { mutableStateOf<Int?>(null) }
+    val start = liveStart ?: edit.trimStart
+    val end = liveEnd ?: edit.trimEnd ?: n
+    val current by rememberUpdatedState(start to end)
+
+    DisplayPanel {
+        Row(Modifier.fillMaxWidth()) {
+            Text("START ${Describe.shortDuration(start, rate)}", style = mono(Size.xs), color = Panel.displayText)
+            Spacer(Modifier.weight(1f))
+            Text("END ${Describe.shortDuration(end, rate)}", style = mono(Size.xs), color = Panel.displayText)
+        }
+        TrimDisplay(
+            file.waveform, n, start, end, Edit.msToFrames(edit.fadeInMs, rate), Edit.msToFrames(edit.fadeOutMs, rate), edit.curve,
+            Modifier.fillMaxWidth().height(120.dp)
+                .semantics { contentDescription = "Trim, start ${Describe.duration(start, rate)}, end ${Describe.duration(end, rate)}" }
+                .pointerInput(file) {
+                    // Moves the nearer trim handle, snapped to a zero crossing within 10 ms.
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val w = size.width.coerceAtLeast(1).toDouble()
+                        fun frame(x: Float) = ((x / w).coerceIn(0.0, 1.0) * n).roundToInt()
+                        val (s0, e0) = current
+                        val f0 = frame(down.position.x)
+                        val moveStart = abs(f0 - s0) <= abs(f0 - e0)
+                        fun move(x: Float) {
+                            val f = Edit.snap(file.audio, frame(x), rate / 100)
+                            if (moveStart) liveStart = minOf(f, (liveEnd ?: e0) - 1) else liveEnd = maxOf(f, (liveStart ?: s0) + 1)
+                        }
+                        move(down.position.x)
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            // The lift has the last position too: a fast drag (or a busy phone)
+                            // can deliver the end of the movement only there.
+                            move(change.position.x)
+                            change.consume()
+                            if (!change.pressed) break
+                        }
+                        var e = model.edit
+                        liveStart?.let { e = e.copy(trimStart = maxOf(it, 0)) }
+                        liveEnd?.let { e = e.copy(trimEnd = if (it >= n) null else it) }
+                        liveStart = null
+                        liveEnd = null
+                        model.updateEdit(e)
+                    }
+                },
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("LEN ${Describe.shortDuration(maxOf(end - start, 0), rate)}", style = mono(Size.xs), color = Panel.displayText2)
+            Spacer(Modifier.weight(1f))
+            Text(edit.normalizeDb?.let { "NORM ${Edit.dbLabel(it)}" } ?: "NORM OFF", style = mono(Size.xs), color = Panel.displayText2)
+        }
+    }
+    Text(
+        "Drag the start or the end on the display. It snaps to the nearest zero crossing.",
+        style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+    )
+
+    SilkLabel("TRIM") {
+        Text(
+            "RESET", style = mono(Size.xs, 0.14f),
+            color = if (edit.isTrimmed) DesignTokens.Palette.Text.secondary else DesignTokens.Palette.Text.disabled,
+            modifier = Modifier.clickable(enabled = edit.isTrimmed, role = Role.Button) {
+                model.updateEdit(model.edit.copy(trimStart = 0, trimEnd = null))
+            }.padding(vertical = DesignTokens.Spacing.md).semantics { contentDescription = "Reset trim" },
+        )
+    }
+
+    SilkLabel("FADE")
+    FadeStepper("IN", edit.fadeInMs) { model.updateEdit(model.edit.copy(fadeInMs = it)) }
+    FadeStepper("OUT", edit.fadeOutMs) { model.updateEdit(model.edit.copy(fadeOutMs = it)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+        listOf("LINEAR" to FadeCurve.LINEAR, "EQUAL POWER" to FadeCurve.EQUAL_POWER).forEach { (title, curve) ->
+            val on = edit.curve == curve
+            Key(Modifier.weight(1f).heightIn(min = 48.dp), selected = on, onClick = { model.updateEdit(model.edit.copy(curve = curve)) }) {
+                Row(
+                    Modifier.padding(horizontal = DesignTokens.Spacing.md).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+                ) {
+                    Led(on, 8.dp)
+                    Text(title, style = mono(Size.xs, 0.08f))
+                }
+            }
+        }
+    }
+
+    SilkLabel("NORMALIZE")
+    (listOf<Double?>(null) + Edit.normalizeSteps).chunked(4).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            row.forEach { db ->
+                val on = edit.normalizeDb == db
+                Key(
+                    Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = db?.let { "${Edit.dbLabel(it)} dBFS" } ?: "Off" },
+                    selected = on, onClick = { model.updateEdit(model.edit.copy(normalizeDb = db)) },
+                ) {
+                    Column(Modifier.padding(DesignTokens.Spacing.sm), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
+                        Led(on, 8.dp)
+                        Text(db?.let { Edit.dbLabel(it) } ?: "OFF", style = mono(Size.sm, 0.02f))
+                    }
+                }
+            }
+        }
+    }
+    Text("Sets the loudest sample to this level, in dBFS.", style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary)
+}
+
+/** A fade length: minus, the value, plus, through [Edit.fadeSteps]. */
+@Composable
+private fun FadeStepper(label: String, ms: Int, set: (Int) -> Unit) {
+    val steps = Edit.fadeSteps
+    val i = steps.indexOf(ms).coerceAtLeast(0)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+        Text(label, style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.tertiary, modifier = Modifier.width(40.dp))
+        Key(
+            Modifier.width(56.dp).height(48.dp).semantics { contentDescription = "Shorter fade ${label.lowercase()}" },
+            enabled = i > 0, onClick = { set(steps[i - 1]) },
+        ) { Text("−", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+        Text(
+            Edit.msLabel(ms), style = mono(Size.base), textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+            color = if (ms == 0) DesignTokens.Palette.Text.tertiary else DesignTokens.Palette.Text.primary,
+        )
+        Key(
+            Modifier.width(56.dp).height(48.dp).semantics { contentDescription = "Longer fade ${label.lowercase()}" },
+            enabled = i < steps.lastIndex, onClick = { set(steps[i + 1]) },
+        ) { Text("+", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+    }
+}
+
+/**
+ * The input's waveform with the trimmed part dimmed, the fades drawn over it and a handle at each
+ * end. Display only.
+ */
+@Composable
+private fun TrimDisplay(
+    buckets: List<Pair<Float, Float>>, frames: Int, start: Int, end: Int, fadeIn: Int, fadeOut: Int, curve: FadeCurve,
+    modifier: Modifier,
+) {
+    Canvas(modifier) {
+        val mid = size.height / 2
+        if (buckets.isEmpty() || frames <= 0) {
+            drawLine(Panel.displayDim, Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2.dp.toPx())
+            return@Canvas
+        }
+        fun x(f: Int) = size.width * f.toFloat() / frames
+        val w = size.width / buckets.size
+        buckets.forEachIndexed { i, (lo, hi) ->
+            val f = (i.toLong() * frames / buckets.size).toInt()
+            val bx = i * w + w / 2
+            val color = if (f in start until end) Panel.displayText else Panel.displayDim
+            drawLine(color, Offset(bx, mid - hi * mid), Offset(bx, mid - lo * mid + 1f), strokeWidth = maxOf(1f, w * 0.6f))
+        }
+
+        // The fades as gain curves: bottom is silent, top is full level.
+        val len = maxOf(end - start, 0)
+        fun gain(t: Double) = if (curve == FadeCurve.EQUAL_POWER) sqrt(t) else t
+        fun ramp(from: Int, n: Int, rising: Boolean) {
+            if (n <= 0) return
+            val path = Path()
+            for (k in 0..24) {
+                val t = k / 24.0
+                val g = gain(if (rising) t else 1 - t)
+                val px = x(from) + (x(from + n) - x(from)) * t.toFloat()
+                val py = size.height - g.toFloat() * size.height
+                if (k == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            drawPath(path, Panel.playhead, style = Stroke(1.5.dp.toPx()))
+        }
+        ramp(start, minOf(fadeIn, len), true)
+        ramp(end - minOf(fadeOut, len), minOf(fadeOut, len), false)
+
+        // The handles.
+        listOf(start, end).forEach { f ->
+            val hx = x(f).coerceIn(1f, size.width - 1f)
+            drawLine(Panel.playhead, Offset(hx, 0f), Offset(hx, size.height), strokeWidth = 2.dp.toPx())
+            drawRoundRect(
+                Panel.playhead, topLeft = Offset(hx - 5.dp.toPx(), 0f),
+                size = androidx.compose.ui.geometry.Size(10.dp.toPx(), 14.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()),
+            )
+        }
     }
 }

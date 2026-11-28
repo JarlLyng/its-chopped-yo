@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, presets, saved, settings, selfTest
+    case file, edit, presets, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -61,6 +61,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
 struct LoadedFile {
     var name: String   // without the extension
     var audio: Audio
+    var waveform: [ClosedRange<Double>]   // the input, for the trim display
 }
 
 /// The processed result for the current file and preset.
@@ -93,6 +94,16 @@ final class AppModel {
     var saved: String?        // the saved file's name
     var pro: ProFeature?
     var playing = false
+    /// Trim, fades and normalize on the current file. Cleared for every new file.
+    private(set) var edit = Edit()
+
+    /// Pro tools that have a screen open in debug builds, so they can be tried before purchases
+    /// exist. Release builds show the Pro sheet for all of them.
+    #if DEBUG
+    static let proUnlocked = true
+    #else
+    static let proUnlocked = false
+    #endif
 
     private var generation = 0
     private var player: AVAudioPlayer?
@@ -136,7 +147,9 @@ final class AppModel {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let audio = try AudioFile.read(Array(try Data(contentsOf: url)))
-            file = LoadedFile(name: url.deletingPathExtension().lastPathComponent, audio: audio)
+            edit = Edit()
+            file = LoadedFile(name: url.deletingPathExtension().lastPathComponent, audio: audio,
+                              waveform: Waveform.buckets(audio, count: 160))
             path = [.file]
             reprocess()
         } catch {
@@ -165,7 +178,8 @@ final class AppModel {
         saved = nil
         generation += 1
         let run = generation
-        let settings = preset.settings(dither: dither)
+        let settings = edit.apply(to: preset.settings(dither: dither), frames: file.audio.frameCount,
+                                  sampleRate: file.audio.sampleRate)
         working = true
         Task.detached(priority: .userInitiated) {
             let result: Result<Output, Error>
@@ -189,6 +203,33 @@ final class AppModel {
                 case .failure: self.output = nil; self.error = "Could not convert this file."
                 }
             }
+        }
+    }
+
+    // MARK: Edit
+
+    func setEdit(_ e: Edit) {
+        guard e != edit else { return }
+        edit = e
+        reprocess()
+    }
+
+    /// A Pro key was tapped: its screen in debug builds where it has one, otherwise the Pro sheet.
+    func openTool(_ f: ProFeature) {
+        if Self.proUnlocked, [.trim, .fade, .normalize].contains(f) {
+            path.append(.edit)
+        } else {
+            pro = f
+        }
+    }
+
+    /// Whether a tool is in use on the current file, for its LED.
+    func isActive(_ f: ProFeature) -> Bool {
+        switch f {
+        case .trim: return edit.isTrimmed
+        case .fade: return edit.hasFade
+        case .normalize: return edit.normalizeDB != nil
+        default: return false
         }
     }
 
@@ -244,6 +285,7 @@ final class AppModel {
 
     func newFile() {
         stop()
+        edit = Edit()
         file = nil
         output = nil
         saved = nil
