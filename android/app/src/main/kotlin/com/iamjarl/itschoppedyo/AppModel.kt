@@ -1,6 +1,7 @@
 package com.iamjarl.itschoppedyo
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.res.AssetManager
 import android.media.MediaPlayer
 import android.net.Uri
@@ -15,6 +16,7 @@ import com.iamjarl.itschoppedyo.core.Audio
 import com.iamjarl.itschoppedyo.core.AudioFile
 import com.iamjarl.itschoppedyo.core.ChoppedException
 import com.iamjarl.itschoppedyo.core.Describe
+import com.iamjarl.itschoppedyo.core.Edit
 import com.iamjarl.itschoppedyo.core.OutputFormat
 import com.iamjarl.itschoppedyo.core.Preset
 import com.iamjarl.itschoppedyo.core.Presets
@@ -27,7 +29,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where the back stack can go. */
-enum class Screen { START, FILE, PRESETS, SAVED, SETTINGS, SELF_TEST }
+enum class Screen { START, FILE, EDIT, PRESETS, SAVED, SETTINGS, SELF_TEST }
 
 /**
  * Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -45,7 +47,8 @@ enum class ProFeature(val title: String, val key: String, val detail: String) {
     CUSTOM_PRESET("Your own presets", "PRESETS", "Any sample rate, bit depth, channels and WAV or AIFF, saved on this phone."),
 }
 
-class LoadedFile(val name: String, val audio: Audio)
+/** A file the user opened. [waveform] is the input's, for the trim display. */
+class LoadedFile(val name: String, val audio: Audio, val waveform: List<Pair<Float, Float>>)
 
 /** The processed result for the current file and preset. */
 class Output(val audio: Audio, val file: File, val bytes: ByteArray, val waveform: List<Pair<Float, Float>>)
@@ -78,6 +81,15 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     var saved by mutableStateOf<String?>(null)
     var pro by mutableStateOf<ProFeature?>(null)
     var playing by mutableStateOf(false)
+    /** Trim, fades and normalize on the current file. Cleared for every new file. */
+    var edit by mutableStateOf(Edit())
+        private set
+
+    /**
+     * Pro tools that have a screen open in debug builds, so they can be tried before purchases
+     * exist. Release builds show the Pro sheet for all of them.
+     */
+    val proUnlocked: Boolean = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     private var generation = 0
     private var player: MediaPlayer? = null
@@ -136,7 +148,8 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             }
         }
         result.onSuccess { audio ->
-            file = LoadedFile(name.substringBeforeLast('.'), audio)
+            edit = Edit()
+            file = LoadedFile(name.substringBeforeLast('.'), audio, withContext(Dispatchers.Default) { waveform(audio, 160) })
             stack.clear()
             stack.addAll(listOf(Screen.START, Screen.FILE))
             reprocess()
@@ -169,7 +182,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         stop()
         saved = null
         val run = ++generation
-        val settings = p.settings(dither)
+        val settings = edit.apply(p.settings(dither), f.audio.frameCount, f.audio.sampleRate)
         working = true
         scope.launch {
             val result = withContext(Dispatchers.Default) {
@@ -189,6 +202,27 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             result.onSuccess { output = it; error = null }
                 .onFailure { output = null; error = "Could not convert this file." }
         }
+    }
+
+    // ---- Edit
+
+    fun updateEdit(e: Edit) {
+        if (e == edit) return
+        edit = e
+        reprocess()
+    }
+
+    /** A Pro key was tapped: its screen in debug builds where it has one, otherwise the Pro sheet. */
+    fun openTool(f: ProFeature) {
+        if (proUnlocked && f in listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE)) push(Screen.EDIT) else pro = f
+    }
+
+    /** Whether a tool is in use on the current file, for its LED. */
+    fun isActive(f: ProFeature): Boolean = when (f) {
+        ProFeature.TRIM -> edit.isTrimmed
+        ProFeature.FADE -> edit.hasFade
+        ProFeature.NORMALIZE -> edit.normalizeDb != null
+        else -> false
     }
 
     /** "48 kHz · 16-bit · mono · WAV", what the saved file will be. */
@@ -264,6 +298,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
 
     fun newFile() {
         stop()
+        edit = Edit()
         file = null
         output = null
         saved = null

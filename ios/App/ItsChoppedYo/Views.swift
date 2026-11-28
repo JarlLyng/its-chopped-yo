@@ -18,6 +18,7 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .file: FileView()
+                    case .edit: EditView()
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()
@@ -112,7 +113,8 @@ struct StartView: View {
     }
 }
 
-/// A Pro tool as a key: dark LED, the Pro tag, a tap opens the Pro sheet.
+/// A Pro tool as a key: the Pro tag, a tap opens the Pro sheet (or the tool's screen in a debug
+/// build), and the LED is lit while the tool is in use on the file.
 struct ProKey: View {
     @Environment(AppModel.self) private var model
     var feature: ProFeature
@@ -121,11 +123,11 @@ struct ProKey: View {
 
     var body: some View {
         Button {
-            model.pro = feature
+            model.openTool(feature)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    LED(on: false, size: sub == nil ? 8 : 10)
+                    LED(on: model.isActive(feature), size: sub == nil ? 8 : 10)
                     Spacer()
                     if sub != nil { ProTag() }
                 }
