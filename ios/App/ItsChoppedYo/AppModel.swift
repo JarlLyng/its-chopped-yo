@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, edit, presets, saved, settings, selfTest
+    case file, edit, slices, presets, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -70,6 +70,15 @@ struct Output {
     var url: URL                  // a temporary file with the final name, for Share and playback
     var data: Data
     var waveform: [ClosedRange<Double>]
+    var slices: [SliceFile] = []  // when slicing is on: the numbered files, in order
+}
+
+/// One slice of the result, written as its own file (spec section 9).
+struct SliceFile {
+    var url: URL
+    var data: Data
+    var start: Int   // frames of the result
+    var end: Int
 }
 
 /// The app's state. Processing runs off the main thread; results come back here.
@@ -96,6 +105,12 @@ final class AppModel {
     var playing = false
     /// Trim, fades and normalize on the current file. Cleared for every new file.
     private(set) var edit = Edit()
+    /// How many equal slices to cut the result into, or nil for one file. Cleared for every new file.
+    private(set) var sliceCount: Int?
+    /// The slice that is playing, or nil when the whole result plays.
+    private(set) var playingSlice: Int?
+    /// How many files the last save wrote: 1, or the number of slices.
+    var savedCount = 1
 
     /// Pro tools that have a screen open in debug builds, so they can be tried before purchases
     /// exist. Release builds show the Pro sheet for all of them.
@@ -148,6 +163,7 @@ final class AppModel {
         do {
             let audio = try AudioFile.read(Array(try Data(contentsOf: url)))
             edit = Edit()
+            sliceCount = nil
             file = LoadedFile(name: url.deletingPathExtension().lastPathComponent, audio: audio,
                               waveform: Waveform.buckets(audio, count: 160))
             path = [.file]
@@ -180,6 +196,7 @@ final class AppModel {
         let run = generation
         let settings = edit.apply(to: preset.settings(dither: dither), frames: file.audio.frameCount,
                                   sampleRate: file.audio.sampleRate)
+        let sliceCount = sliceCount
         working = true
         Task.detached(priority: .userInitiated) {
             let result: Result<Output, Error>
@@ -191,7 +208,20 @@ final class AppModel {
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 let url = dir.appendingPathComponent("\(file.name).\(AudioFile.fileExtension(settings.format))")
                 try data.write(to: url)
-                result = .success(Output(audio: audio, url: url, data: data, waveform: Waveform.buckets(audio, count: 160)))
+                var slices: [SliceFile] = []
+                if let n = sliceCount {
+                    // Spec section 9: cut after fades and normalize; each slice quantized on its own.
+                    let bounds = try Processing.sliceBounds(length: audio.frameCount, count: n)
+                    let sliceDir = dir.appendingPathComponent("slices", isDirectory: true)
+                    try FileManager.default.createDirectory(at: sliceDir, withIntermediateDirectories: true)
+                    for (k, part) in try Processing.slices(audio, count: n).enumerated() {
+                        let d = Data(try Processing.encode(part, settings))
+                        let u = sliceDir.appendingPathComponent(Edit.sliceFileName(file.name, index: k, format: settings.format))
+                        try d.write(to: u)
+                        slices.append(SliceFile(url: u, data: d, start: bounds[k], end: bounds[k + 1]))
+                    }
+                }
+                result = .success(Output(audio: audio, url: url, data: data, waveform: Waveform.buckets(audio, count: 160), slices: slices))
             } catch {
                 result = .failure(error)
             }
@@ -200,7 +230,11 @@ final class AppModel {
                 self.working = false
                 switch result {
                 case .success(let o): self.output = o; self.error = nil
-                case .failure: self.output = nil; self.error = "Could not convert this file."
+                case .failure(let e):
+                    self.output = nil
+                    self.error = (e as? ChoppedError) == .fewerFramesThanSlices
+                        ? "The result is too short for \(sliceCount ?? 0) slices."
+                        : "Could not convert this file."
                 }
             }
         }
@@ -214,10 +248,19 @@ final class AppModel {
         reprocess()
     }
 
+    /// Slicing on (2 to 64) or off (nil).
+    func setSlices(_ n: Int?) {
+        guard n != sliceCount else { return }
+        sliceCount = n
+        reprocess()
+    }
+
     /// A Pro key was tapped: its screen in debug builds where it has one, otherwise the Pro sheet.
     func openTool(_ f: ProFeature) {
         if Self.proUnlocked, [.trim, .fade, .normalize].contains(f) {
             path.append(.edit)
+        } else if Self.proUnlocked, f == .slices {
+            path.append(.slices)
         } else {
             pro = f
         }
@@ -229,6 +272,7 @@ final class AppModel {
         case .trim: return edit.isTrimmed
         case .fade: return edit.hasFade
         case .normalize: return edit.normalizeDB != nil
+        case .slices: return sliceCount != nil
         default: return false
         }
     }
@@ -239,21 +283,56 @@ final class AppModel {
         return "\(Describe.rate(output.audio.sampleRate)) · \(preset.bits)-bit · \(Describe.channels(output.audio.channels.count)) · \(preset.format == .aiff ? "AIFF" : "WAV")"
     }
 
-    var exportType: UTType { preset?.format == .aiff ? .aiff : .wav }
+    var exportType: UTType {
+        if output?.slices.isEmpty == false { return .folder }
+        return preset?.format == .aiff ? .aiff : .wav
+    }
+
+    /// What Save writes: the file, or a folder with the numbered slices in it.
+    var exportDocument: ExportDocument? {
+        guard let output else { return nil }
+        if output.slices.isEmpty { return ExportDocument(data: output.data) }
+        return ExportDocument(files: output.slices.map { ($0.url.lastPathComponent, $0.data) })
+    }
+
+    /// The name Save suggests: "kick" for one file, "kick slices" for the folder.
+    var exportName: String? {
+        guard let file else { return nil }
+        return output?.slices.isEmpty == false ? "\(file.name) slices" : file.name
+    }
+
+    /// What Share hands out: the file, or every slice.
+    var shareURLs: [URL] {
+        guard let output else { return [] }
+        return output.slices.isEmpty ? [output.url] : output.slices.map(\.url)
+    }
 
     // MARK: Play
 
     func togglePlay() {
         if playing { stop(); return }
         guard let output else { return }
+        play(output.url, slice: nil)
+    }
+
+    /// Plays one slice, or stops if that slice is already playing.
+    func playSlice(_ k: Int) {
+        if playing && playingSlice == k { stop(); return }
+        guard let output, output.slices.indices.contains(k) else { return }
+        stop()
+        play(output.slices[k].url, slice: k)
+    }
+
+    private func play(_ url: URL, slice: Int?) {
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
             try AVAudioSession.sharedInstance().setActive(true)
-            let p = try AVAudioPlayer(contentsOf: output.url)
+            let p = try AVAudioPlayer(contentsOf: url)
             p.delegate = playerDelegate
             p.play()
             player = p
             playing = true
+            playingSlice = slice
         } catch {
             self.error = "Could not play the file."
         }
@@ -263,12 +342,16 @@ final class AppModel {
         player?.stop()
         player = nil
         playing = false
+        playingSlice = nil
     }
 
-    /// How far playback has come, 0 to 1, for the playhead on the display.
+    /// How far playback has come across the whole result, 0 to 1, for the playhead on the display.
     func progress() -> Double {
         guard let player, player.duration > 0 else { return 0 }
-        return player.currentTime / player.duration
+        let p = player.currentTime / player.duration
+        guard let k = playingSlice, let o = output, o.slices.indices.contains(k), o.audio.frameCount > 0 else { return p }
+        let s = o.slices[k]
+        return (Double(s.start) + p * Double(s.end - s.start)) / Double(o.audio.frameCount)
     }
 
     // MARK: Save
@@ -277,6 +360,7 @@ final class AppModel {
         switch result {
         case .success(let url):
             saved = url.lastPathComponent
+            savedCount = max(output?.slices.count ?? 0, 1)
             if path.last != .saved { path.append(.saved) }
         case .failure(let e):
             if (e as NSError).code != NSUserCancelledError { error = "Could not save the file." }
@@ -286,6 +370,7 @@ final class AppModel {
     func newFile() {
         stop()
         edit = Edit()
+        sliceCount = nil
         file = nil
         output = nil
         saved = nil
@@ -319,11 +404,24 @@ enum Waveform {
     }
 }
 
-/// The saved file, for the system's "save to a folder" sheet.
-struct AudioDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.wav, .aiff] }
-    var data: Data
+/// What the system's "save to a folder" sheet writes: one file, or a folder of slices.
+struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.wav, .aiff, .folder] }
+    var data = Data()
+    var files: [(name: String, data: Data)]?
+
     init(data: Data) { self.data = data }
+    init(files: [(String, Data)]) { self.files = files.map { (name: $0.0, data: $0.1) } }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        guard let files else { return FileWrapper(regularFileWithContents: data) }
+        var children: [String: FileWrapper] = [:]
+        for f in files {
+            let w = FileWrapper(regularFileWithContents: f.data)
+            w.preferredFilename = f.name
+            children[f.name] = w
+        }
+        return FileWrapper(directoryWithFileWrappers: children)
+    }
 }

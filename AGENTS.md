@@ -80,9 +80,13 @@ another app), see it before and after, pick one of the built-in format presets i
 share it. Pro tools are shown with a badge and open a Pro sheet; Settings has dither, privacy,
 licenses and the self-test. The first Pro screen, Edit (`EditView.swift`, `EditScreen` in
 `Screens.kt`), trims by dragging two handles that snap to a zero crossing, fades in and out in
-milliseconds (one curve for both) and normalizes to the spec's targets. It opens only in debug builds
-(`proUnlocked`) until purchases exist; release builds still show the Pro sheet. The rules that turn
-a gesture or a key into frames are `Edit` in both cores, with the same tests. Both apps share one look, "the panel": a display that is always dark
+milliseconds (one curve for both) and normalizes to the spec's targets. The second, Slice
+(`SliceView.swift`, `SliceScreen`), cuts the result into 2 to 64 equal slices (spec section 9); a tap
+on the display plays one, and Save writes a folder "<name> slices" with the numbered files (iOS:
+one folder document; Android: a folder created in the one the user picks), Share hands out all of
+them. Both open only in debug builds (`proUnlocked`) until purchases exist; release builds still
+show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
+are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
 The display text comes from `Describe` in the cores so it reads the same on both. The audio core,
@@ -98,9 +102,9 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro yet: purchases are not wired. Trim, fade and normalize have a screen in debug builds only;
-  record, batch, chains, own presets and slices have none. The core can slice and chain; the app
-  does not offer it.
+- No Pro yet: purchases are not wired. Trim, fade, normalize and slices have a screen in debug
+  builds only; record, batch, chains and own presets have none. The core can chain; the app does
+  not offer it.
 - Only WAV and AIFF in (the owner's decision for the first version): no MP3, M4A, FLAC or CAF. No
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).
 - No crash reports yet (decided, not built; see Conventions).

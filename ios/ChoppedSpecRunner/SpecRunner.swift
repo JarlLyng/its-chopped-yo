@@ -79,7 +79,7 @@ public enum SpecRunner {
             let parts = try Processing.slices(a, count: c["slices"] as? Int ?? 0)
             var out: [String: [UInt8]] = [:]
             for (k, p) in parts.enumerated() {
-                out[String(format: "%@_%02d.%@", id, k + 1, ext)] = try Processing.encode(p, s)
+                out[Edit.sliceFileName(id, index: k, format: s.format)] = try Processing.encode(p, s)
             }
             return out
         case "chain":

@@ -68,6 +68,14 @@ final class EditTests: XCTestCase {
         for db in Edit.normalizeSteps { XCTAssertNotNil(Processing.normalizeTargets[db]) }
     }
 
+    func testSliceNames() {
+        XCTAssertEqual(Edit.sliceFileName("kick", index: 0, format: .wav), "kick_01.wav")
+        XCTAssertEqual(Edit.sliceFileName("kick", index: 9, format: .aiff), "kick_10.aif")
+        XCTAssertEqual(Edit.sliceFileName("a b", index: 63, format: .wav), "a b_64.wav")
+        XCTAssertEqual(Edit.sliceSteps.first, 2)
+        XCTAssertEqual(Edit.sliceSteps.last, 64)
+    }
+
     func testLabels() {
         XCTAssertEqual(Edit.fadeSteps.map(Edit.msLabel),
                        ["OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"])

@@ -76,6 +76,15 @@ class EditTest {
     }
 
     @Test
+    fun sliceNames() {
+        assertEquals("kick_01.wav", Edit.sliceFileName("kick", 0, OutputFormat.WAV))
+        assertEquals("kick_10.aif", Edit.sliceFileName("kick", 9, OutputFormat.AIFF))
+        assertEquals("a b_64.wav", Edit.sliceFileName("a b", 63, OutputFormat.WAV))
+        assertEquals(2, Edit.sliceSteps.first())
+        assertEquals(64, Edit.sliceSteps.last())
+    }
+
+    @Test
     fun labels() {
         assertEquals(
             listOf("OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"),

@@ -66,6 +66,15 @@ data class Edit(
             return f
         }
 
+        /** The slice counts the keys step through (spec section 9 allows 2 to 64). */
+        val sliceSteps = listOf(2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64)
+
+        /** Slice [index] (from 0) of a file called [base]: "kick_01.wav" to "kick_64.wav" (spec section 9). */
+        fun sliceFileName(base: String, index: Int, format: OutputFormat): String {
+            val n = index + 1
+            return "${base}_${if (n < 10) "0" else ""}$n.${AudioFile.fileExtension(format)}"
+        }
+
         /** "OFF", "10 MS", "1 S", "2 S". */
         fun msLabel(ms: Int): String {
             if (ms == 0) return "OFF"

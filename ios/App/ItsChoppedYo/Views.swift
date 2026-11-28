@@ -19,6 +19,7 @@ struct RootView: View {
                     switch route {
                     case .file: FileView()
                     case .edit: EditView()
+                    case .slices: SliceView()
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()
@@ -169,7 +170,8 @@ struct FileView: View {
                     }
                     .font(.mono(.xs))
                 }
-                WaveformDisplay(buckets: model.output?.waveform ?? [], playing: model.playing, progress: model.progress)
+                WaveformDisplay(buckets: model.output?.waveform ?? [], playing: model.playing, progress: model.progress,
+                                marks: sliceMarks(model.output))
                     .frame(height: 84)
                     .overlay { if model.working { ProgressView().tint(Panel.displayText) } }
                 HStack {
@@ -239,7 +241,7 @@ struct FileView: View {
                 Button {
                     exporting = true
                 } label: {
-                    Label("Save to a folder", systemImage: "folder")
+                    Label(saveTitle, systemImage: "folder")
                         .font(.token(.lg).weight(.bold))
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
@@ -251,20 +253,31 @@ struct FileView: View {
         }
         .fileExporter(
             isPresented: $exporting,
-            document: model.output.map { AudioDocument(data: $0.data) },
+            document: model.exportDocument,
             contentType: model.exportType,
-            defaultFilename: model.file?.name
+            defaultFilename: model.exportName
         ) { model.didSave($0) }
         .onDisappear { model.stop() }
     }
+
+    private var saveTitle: String {
+        let n = model.output?.slices.count ?? 0
+        return n > 0 ? "Save \(n) slices" : "Save to a folder"
+    }
+}
+
+/// Where the slices meet, as fractions of the result, for lines on the display.
+func sliceMarks(_ output: Output?) -> [Double] {
+    guard let o = output, o.audio.frameCount > 0, o.slices.count > 1 else { return [] }
+    return o.slices.dropFirst().map { Double($0.start) / Double(o.audio.frameCount) }
 }
 
 struct ShareKey: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let output = model.output {
-            ShareLink(item: output.url) {
+        if model.output != nil {
+            ShareLink(items: model.shareURLs) {
                 Label("Share", systemImage: "square.and.arrow.up")
                     .font(.token(.base).weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 64)
@@ -300,11 +313,13 @@ struct PresetKey: View {
     }
 }
 
-/// The output's waveform on the display, with a playhead while it plays. Display only.
+/// The output's waveform on the display, with a playhead while it plays and a line where each slice
+/// starts. Display only.
 struct WaveformDisplay: View {
     var buckets: [ClosedRange<Double>]
     var playing: Bool
     var progress: () -> Double
+    var marks: [Double] = []
 
     var body: some View {
         TimelineView(.animation(paused: !playing)) { _ in
@@ -322,6 +337,9 @@ struct WaveformDisplay: View {
                     path.addLine(to: CGPoint(x: x, y: mid - CGFloat(r.lowerBound) * mid + 1))
                 }
                 context.stroke(path, with: .color(Panel.displayText), lineWidth: max(1, w * 0.6))
+                for m in marks {
+                    context.fill(Path(CGRect(x: size.width * m - 0.5, y: 0, width: 1, height: size.height)), with: .color(Panel.displayText3))
+                }
                 if playing {
                     let x = size.width * progress()
                     context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(Panel.playhead))
@@ -421,14 +439,17 @@ struct SavedView: View {
                 Spacer(minLength: DesignTokens.Spacing.xxl)
                 if let saved = model.saved { Text(saved) }
                 if let output = model.output, let preset = model.preset {
-                    Text(String(Describe.outLine(output.audio, bits: preset.bits, format: preset.format).dropFirst(4)) + " · " + Describe.size(output.data.count))
+                    let what = model.savedCount > 1 ? "\(model.savedCount) FILES" : Describe.size(output.data.count)
+                    Text(String(Describe.outLine(output.audio, bits: preset.bits, format: preset.format).dropFirst(4)) + " · " + what)
                         .foregroundStyle(Panel.displayText2)
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("savedLine")
 
-            Text("Put the file on your sampler the way its manual says: a card, USB or the maker's transfer app.")
+            Text(model.savedCount > 1
+                 ? "Put the files on your sampler the way its manual says: a card, USB or the maker's transfer app."
+                 : "Put the file on your sampler the way its manual says: a card, USB or the maker's transfer app.")
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.secondary)
         } bottom: {
             HStack(spacing: DesignTokens.Spacing.sm) {
