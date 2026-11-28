@@ -52,7 +52,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
 }
 
-val copyTestdataAssets by tasks.registering(Sync::class) {
+val copyTestdataAssets = tasks.register<Sync>("copyTestdataAssets") {
     description = "Copies testdata/ (without outputs) into the debug app's assets for the self-test."
     from(rootProject.file("../testdata")) {
         include("cases.json", "expected.json", "input/**")
@@ -60,7 +60,7 @@ val copyTestdataAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/testdata-assets/testdata"))
 }
 
-val copyPresetsAsset by tasks.registering(Sync::class) {
+val copyPresetsAsset = tasks.register<Sync>("copyPresetsAsset") {
     description = "Copies presets/presets.json into the app's assets."
     from(rootProject.file("../presets")) { include("presets.json") }
     into(layout.buildDirectory.dir("generated/presets-assets"))
