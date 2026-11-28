@@ -54,7 +54,7 @@ dependencies {
 
 // ---- The test files for the device test
 
-val copyTestdataAssets by tasks.registering(Sync::class) {
+val copyTestdataAssets = tasks.register<Sync>("copyTestdataAssets") {
     description = "Copies testdata/ (without outputs) into the test APK's assets."
     from(rootProject.file("../testdata")) {
         include("cases.json", "expected.json", "input/**")
@@ -73,7 +73,7 @@ val lsrDir = rootProject.file("../third_party/libsamplerate")
 val jniSource = file("src/main/cpp/resampler_jni.c")
 val hostLib = layout.buildDirectory.file("host-native/libchoppedcore" + if (isMac) ".dylib" else ".so")
 
-val buildHostNative by tasks.registering(Exec::class) {
+val buildHostNative = tasks.register<Exec>("buildHostNative") {
     description = "Builds libsamplerate and the JNI bridge for this machine, for the unit tests."
     val javaHome = System.getProperty("java.home")
     inputs.dir(File(lsrDir, "src"))
