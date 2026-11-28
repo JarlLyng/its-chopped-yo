@@ -55,8 +55,17 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: "© 2026 IAMJARL"
         UILaunchScreen: {}
+        # Every orientation, so the window can take any size: rotated, split, Stage Manager, and both
+        # screens of iPhone Duo. The layout keeps no size of its own (PanelScreen in Panel.swift).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # WAV and AIFF from another app's share sheet open here (a copy, not in place).
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
