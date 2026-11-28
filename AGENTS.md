@@ -142,6 +142,13 @@ as in `specs/audio-processing.md` (v0.3):
   cores must then pass unchanged expectations.
 
 ## Conventions
+- **iOS is resizable and ready for iPhone Duo, from the start.** Every orientation is allowed
+  (`ios/App/project.yml`; all four on iPad), and no `UIRequiresFullScreen`. Every screen goes through
+  `PanelScreen` (`Panel.swift`): the background fills the window, the column and the bottom bar stop
+  at `DesignTokens.Container.sm` and sit in the middle. No fixed screen sizes, no `UIScreen.main`,
+  no orientation or idiom checks; size from the layout (GeometryReader) only. Try every new screen on
+  the iPhone Duo simulator closed, half open, open and rotated (Xcode's Device Hub shows each), and
+  check that the state survives the switch. Apple's guide: https://developer.apple.com/iphone-duo/prepare/
 - **Same bytes on both platforms.** All processing in 64-bit float, only `+ - * /`, `floor` and
   `sqrt` (all exactly rounded under IEEE 754), plus libsamplerate. No `sin`, `pow` or `log` in the
   audio path: libm results differ between platforms.

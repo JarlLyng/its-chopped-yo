@@ -32,7 +32,10 @@ extension Font {
     static func mono(_ style: DesignTokens.Typography.Style) -> Font { .system(style.textStyle, design: .monospaced) }
 }
 
-/// A screen of the app: the panel background, a scrolling column, no navigation bar.
+/// A screen of the app: the panel background, a scrolling column, no navigation bar. The background
+/// fills the window at any size; the column and the bottom bar stop at the small container width and
+/// sit in the middle, so keys and the display do not stretch across a wide window (landscape, iPad,
+/// the inner screen of iPhone Duo).
 struct PanelScreen<Content: View, Bottom: View>: View {
     private let content: Content
     private let bottom: Bottom
@@ -48,11 +51,14 @@ struct PanelScreen<Content: View, Bottom: View>: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) { content }
                     .padding(.horizontal, DesignTokens.Spacing.xl)
                     .padding(.vertical, DesignTokens.Spacing.lg)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: DesignTokens.Container.sm, alignment: .leading)
+                    .frame(maxWidth: .infinity)
             }
             bottom
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.vertical, DesignTokens.Spacing.sm)
+                .frame(maxWidth: DesignTokens.Container.sm)
+                .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Panel.background)
