@@ -85,6 +85,22 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(Edit.chainFileName("kick", format: .aiff), "kick_chain.aif")
     }
 
+    func testBatchNames() {
+        XCTAssertTrue(Edit.isAudioName("kick.WAV"))
+        XCTAssertTrue(Edit.isAudioName("pad.aifc"))
+        XCTAssertTrue(Edit.isAudioName("a.b.wave"))
+        XCTAssertFalse(Edit.isAudioName("notes.txt"))
+        XCTAssertFalse(Edit.isAudioName(".wav"))
+        XCTAssertFalse(Edit.isAudioName("wav"))
+        XCTAssertEqual(Edit.batchOutputPath("kicks/808.aiff", format: .wav), "kicks/808.wav")
+        XCTAssertEqual(Edit.batchOutputPath("a/b/snare 2.wav", format: .aiff), "a/b/snare 2.aif")
+        XCTAssertEqual(Edit.batchOutputPath("loop.v2.wav", format: .wav), "loop.v2.wav")
+        XCTAssertEqual(Edit.batchOutputPath("noext", format: .wav), "noext.wav")
+        XCTAssertEqual(Edit.batchOutputPath("", format: .wav), "")
+        XCTAssertEqual(Edit.batchFolderName("drums"), "drums chopped")
+        XCTAssertEqual(Edit.batchFolderName(nil), "chopped")
+    }
+
     func testLabels() {
         XCTAssertEqual(Edit.fadeSteps.map(Edit.msLabel),
                        ["OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"])

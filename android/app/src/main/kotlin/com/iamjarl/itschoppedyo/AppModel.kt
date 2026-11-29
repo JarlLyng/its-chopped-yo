@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where the back stack can go. */
-enum class Screen { START, FILE, EDIT, SLICES, CHAIN, PRESETS, SAVED, SETTINGS, SELF_TEST }
+enum class Screen { START, FILE, EDIT, SLICES, CHAIN, BATCH, PRESETS, SAVED, SETTINGS, SELF_TEST }
 
 /**
  * Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -107,8 +107,11 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         private set
 
     /** Where the system's file picker sends what the user picks. */
-    enum class ImportTarget { FILE, CHAIN }
+    enum class ImportTarget { FILE, CHAIN, BATCH_FILES }
     var importTarget = ImportTarget.FILE
+
+    /** Pro: batch, its files and its run. */
+    val batch = BatchModel(context, scope) { name, e -> readError(name, e) }
 
     // The chain (spec section 10): files in order, slots, and the joined result.
     var chainFiles by mutableStateOf<List<LoadedFile>>(emptyList())
@@ -288,6 +291,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             proUnlocked && f in listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE) -> push(Screen.EDIT)
             proUnlocked && f == ProFeature.SLICES -> push(Screen.SLICES)
             proUnlocked && f == ProFeature.CHAIN -> push(Screen.CHAIN)
+            proUnlocked && f == ProFeature.BATCH -> push(Screen.BATCH)
             else -> pro = f
         }
     }
@@ -299,6 +303,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         ProFeature.NORMALIZE -> edit.normalizeDb != null
         ProFeature.SLICES -> sliceCount != null
         ProFeature.CHAIN -> chainFiles.isNotEmpty()
+        ProFeature.BATCH -> batch.items.isNotEmpty()
         else -> false
     }
 

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, edit, slices, chain, presets, saved, settings, selfTest
+    case file, edit, slices, chain, batch, presets, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -116,8 +116,13 @@ final class AppModel {
     var savedShareURLs: [URL] = []
 
     /// Where the system's file picker sends what the user picks.
-    enum ImportTarget { case file, chain }
+    enum ImportTarget { case file, chain, batchFiles, batchFolder, batchOutput }
     var importTarget = ImportTarget.file
+    /// Whether the picker should offer folders, not audio files.
+    var importsFolder: Bool { importTarget == .batchFolder || importTarget == .batchOutput }
+
+    /// Pro: batch, its files and its run.
+    let batch: BatchModel
 
     // The chain (spec section 10): files in order, slots, and the joined result.
     private(set) var chainFiles: [LoadedFile] = []
@@ -143,6 +148,7 @@ final class AppModel {
     private let playerDelegate = PlayerDelegate()
 
     init() {
+        batch = BatchModel()
         presets = Self.loadPresets()
         let stored = UserDefaults.standard.string(forKey: "presetID")
         presetID = presets.first { $0.id == stored }?.id ?? presets.first?.id ?? ""
@@ -281,6 +287,8 @@ final class AppModel {
             path.append(.slices)
         } else if Self.proUnlocked, f == .chain {
             path.append(.chain)
+        } else if Self.proUnlocked, f == .batch {
+            path.append(.batch)
         } else {
             pro = f
         }
@@ -290,6 +298,7 @@ final class AppModel {
     func isActive(_ f: ProFeature) -> Bool {
         switch f {
         case .chain: return !chainFiles.isEmpty
+        case .batch: return !batch.items.isEmpty
         case .trim: return edit.isTrimmed
         case .fade: return edit.hasFade
         case .normalize: return edit.normalizeDB != nil
@@ -424,6 +433,20 @@ final class AppModel {
             if path.last != .saved { path.append(.saved) }
         case .failure(let e):
             if (e as NSError).code != NSUserCancelledError { chainError = "Could not save the chain." }
+        }
+    }
+
+    // MARK: Batch
+
+    /// Picked files or folders go to the right place.
+    func handlePicked(_ urls: [URL]) {
+        switch importTarget {
+        case .file: open(urls)
+        case .chain: addToChain(urls)
+        case .batchFiles: batch.addFiles(urls)
+        case .batchFolder: if let u = urls.first { batch.addFolder(u) }
+        case .batchOutput:
+            if let u = urls.first, let preset { batch.run(settings: preset.settings(dither: dither), into: u) }
         }
     }
 

@@ -85,6 +85,30 @@ data class Edit(
         /** The chain's file: "kick_chain.wav", named after the first file in it. */
         fun chainFileName(base: String, format: OutputFormat): String = "${base}_chain.${AudioFile.fileExtension(format)}"
 
+        /**
+         * Whether a file name has an extension this app reads: wav, wave, aif, aiff or aifc, in any
+         * case. A batch skips other files without opening them.
+         */
+        fun isAudioName(name: String): Boolean {
+            val dot = name.lastIndexOf('.')
+            if (dot <= 0) return false
+            return name.substring(dot + 1).lowercase() in setOf("wav", "wave", "aif", "aiff", "aifc")
+        }
+
+        /** Where a batch writes one file: the same folders, the name with the format's extension. "kicks/808.aiff" → "kicks/808.wav". */
+        fun batchOutputPath(relative: String, format: OutputFormat): String {
+            val parts = relative.split('/').filter { it.isNotEmpty() }.toMutableList()
+            if (parts.isEmpty()) return ""
+            val last = parts.removeAt(parts.lastIndex)
+            val dot = last.lastIndexOf('.')
+            val base = if (dot > 0) last.substring(0, dot) else last
+            parts.add("$base.${AudioFile.fileExtension(format)}")
+            return parts.joinToString("/")
+        }
+
+        /** The folder a batch writes into: "drums chopped", or "chopped" when the files came one by one. */
+        fun batchFolderName(source: String?): String = if (source.isNullOrEmpty()) "chopped" else "$source chopped"
+
         /** "OFF", "10 MS", "1 S", "2 S". */
         fun msLabel(ms: Int): String {
             if (ms == 0) return "OFF"

@@ -1,6 +1,7 @@
 package com.iamjarl.itschoppedyo.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -92,6 +93,23 @@ class EditTest {
         assertEquals(emptyList<Int>(), Edit.chainSlotSteps(0))
         assertEquals("kick_chain.wav", Edit.chainFileName("kick", OutputFormat.WAV))
         assertEquals("kick_chain.aif", Edit.chainFileName("kick", OutputFormat.AIFF))
+    }
+
+    @Test
+    fun batchNames() {
+        assertTrue(Edit.isAudioName("kick.WAV"))
+        assertTrue(Edit.isAudioName("pad.aifc"))
+        assertTrue(Edit.isAudioName("a.b.wave"))
+        assertFalse(Edit.isAudioName("notes.txt"))
+        assertFalse(Edit.isAudioName(".wav"))
+        assertFalse(Edit.isAudioName("wav"))
+        assertEquals("kicks/808.wav", Edit.batchOutputPath("kicks/808.aiff", OutputFormat.WAV))
+        assertEquals("a/b/snare 2.aif", Edit.batchOutputPath("a/b/snare 2.wav", OutputFormat.AIFF))
+        assertEquals("loop.v2.wav", Edit.batchOutputPath("loop.v2.wav", OutputFormat.WAV))
+        assertEquals("noext.wav", Edit.batchOutputPath("noext", OutputFormat.WAV))
+        assertEquals("", Edit.batchOutputPath("", OutputFormat.WAV))
+        assertEquals("drums chopped", Edit.batchFolderName("drums"))
+        assertEquals("chopped", Edit.batchFolderName(null))
     }
 
     @Test

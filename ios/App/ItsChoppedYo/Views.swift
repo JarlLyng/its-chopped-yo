@@ -21,6 +21,7 @@ struct RootView: View {
                     case .edit: EditView()
                     case .slices: SliceView()
                     case .chain: ChainView(importing: $importing)
+                    case .batch: BatchView(importing: $importing)
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()
@@ -30,9 +31,10 @@ struct RootView: View {
         }
         .environment(model)
         .tint(DesignTokens.Palette.primary)
-        .fileImporter(isPresented: $importing, allowedContentTypes: importTypes, allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: model.importsFolder ? [.folder] : importTypes,
+                      allowsMultipleSelection: !model.importsFolder) { result in
             guard case .success(let urls) = result else { return }
-            if model.importTarget == .chain { model.addToChain(urls) } else { model.open(urls) }
+            model.handlePicked(urls)
         }
         .onOpenURL { model.load($0) }
         .sheet(item: $model.pro) { ProSheet(feature: $0) }
