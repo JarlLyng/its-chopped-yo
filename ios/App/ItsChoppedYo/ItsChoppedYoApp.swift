@@ -6,6 +6,11 @@ import SwiftUI
 /// from the IAMJARL design tokens (the IAMJARLDesignTokens package, iamjarl-design 1.38.0).
 @main
 struct ItsChoppedYoApp: App {
+    init() {
+        // Anonymous crash reports, only when the build has a DSN (Telemetry.swift).
+        Telemetry.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

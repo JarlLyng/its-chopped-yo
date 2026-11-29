@@ -122,7 +122,8 @@ as in `specs/audio-processing.md` (v0.3):
   alone, not trim, fades or normalize.
 - Only WAV and AIFF in (the owner's decision for the first version): no MP3, M4A, FLAC or CAF. No
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).
-- No crash reports yet (decided, not built; see Conventions).
+- No crash reports are sent yet: Sentry is built in on both platforms, but no build has a DSN, so it
+  never starts (see Conventions).
 - No transfer to Digitakt or Digitakt II (they take files only through Elektron Transfer or SDS).
 - No editing of a machine's projects, presets, patterns or p-locks.
 - No effects (EQ, compression, time-stretch, pitch), no sequencer, no pads, no stem separation.
@@ -180,16 +181,33 @@ as in `specs/audio-processing.md` (v0.3):
   the phone, so the store privacy labels do not change; the privacy policy says the microphone is
   used only on the phone. Check that against Apple's and Google's definitions before submitting.
 - **Telemetry, decided by the owner:** anonymous crash reports only, with Sentry, on both platforms,
-  from the first version users get. No feature counts. Not built yet: there is no Sentry in
-  `Package.swift` or the Gradle files.
+  from the first version users get. No feature counts. Built, and off until a build has a DSN:
+  `ios/App/ItsChoppedYo/Telemetry.swift` (sentry-cocoa, `exactVersion` in `project.yml`) and
+  `android/app/.../Telemetry.kt` (`sentry-android-core`, pinned in `app/build.gradle.kts`), with
+  `Scrub` in both cores and the same tests. Without a DSN the SDK is never started and writes
+  nothing (checked on the simulator and the Galaxy: no Sentry files in the app's data). Recheck the
+  anonymity at every SDK upgrade.
+  - Where the DSN goes, never in this repo: iOS reads the `SENTRY_DSN` build setting into the
+    Info.plist key `SentryDSN` (on the `xcodebuild` command line, or a local xcconfig with `//`
+    written as `/$()/`); Android reads the Gradle property `sentryDsn` into `BuildConfig.SENTRY_DSN`
+    (`-PsentryDsn=...` or `~/.gradle/gradle.properties`). A DSN that does not start with `https://`
+    or has no `@` counts as none. Before a tester or store upload, check the built app has a whole
+    DSN: `/usr/libexec/PlistBuddy -c "Print :SentryDSN" <app>/Info.plist` on iOS, and
+    `BuildConfig.java` under `android/app/build/generated` on Android.
+  - Crash reports only: no sessions, no tracing, no MetricKit. Android starts Sentry only from
+    `ChoppedApp` (`io.sentry.auto-init` is false and the SDK's start-up providers are removed).
+    The SDK adds Android's `INTERNET` permission, used only to send a report.
   - One Sentry project for both platforms, `itschoppedyo` (Error Monitoring only). The DSN comes
     from the owner when there is a build for testers; until then build without one, so the app
     sends nothing.
-  - The user is `anonymous`. On Android, `beforeSend` removes `contexts.device.id`.
+  - The user is `anonymous`. `beforeSend` removes `contexts.device.id` (and on iOS
+    `app.device_app_hash`, and the container UUID in frame and image paths).
   - No session replay, screenshots, view hierarchy or tracing.
   - Sample file names and paths are the user's content: replace them with `<path>` in messages,
     exceptions and breadcrumbs.
   - The organization's scrubbing replaces the random parts of Android's `/data/app/` paths with
     `[Filtered]`, so Android is not waiting on that any more.
   - Disclose it: `PrivacyInfo.xcprivacy`, the privacy policy and Play Data safety name crash data,
-    performance data and other diagnostic data ("Crash logs, Diagnostics").
+    performance data and other diagnostic data ("Crash logs, Diagnostics"). The privacy manifest
+    is in place (`ios/App/ItsChoppedYo/PrivacyInfo.xcprivacy`, with the app's own UserDefaults
+    reason, CA92.1); the privacy policy and Play Data safety come with the store records.

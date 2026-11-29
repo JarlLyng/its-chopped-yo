@@ -25,6 +25,10 @@ packages:
   IAMJARLDesignTokens:
     url: https://github.com/JarlLyng/iamjarl-design
     exactVersion: 1.38.0
+  # Anonymous crash reports (Telemetry.swift). Pinned: check the anonymity again at every upgrade.
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    exactVersion: 9.32.0
 targets:
   ItsChoppedYo:
     type: application
@@ -47,6 +51,8 @@ targets:
       - package: ChoppedCore
         product: ChoppedSpecRunner
       - package: IAMJARLDesignTokens
+      - package: Sentry
+        product: Sentry
     info:
       path: ItsChoppedYo/Info.plist
       properties:
@@ -55,6 +61,10 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: "© 2026 IAMJARL"
         UILaunchScreen: {}
+        # The Sentry DSN from the SENTRY_DSN build setting, empty unless a tester build sets it. Empty
+        # means Sentry never starts. Set it on the command line or in a local xcconfig that is not
+        # committed, writing // as /$()/ (an xcconfig reads // as a comment).
+        SentryDSN: "$(SENTRY_DSN)"
         # Asked the first time Record is tapped (Pro). The owner's wording, 2026-11-29.
         NSMicrophoneUsageDescription: "Records sound from the microphone so you can turn it into a sample. The recording stays on this phone."
         # Every orientation, so the window can take any size: rotated, split, Stage Manager, and both
@@ -81,4 +91,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.iamjarl.itschoppedyo
+        SENTRY_DSN: ""
         TARGETED_DEVICE_FAMILY: "1,2"
