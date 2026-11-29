@@ -55,6 +55,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: "© 2026 IAMJARL"
         UILaunchScreen: {}
+        # Asked the first time Record is tapped (Pro). The owner's wording, 2026-11-29.
+        NSMicrophoneUsageDescription: "Records sound from the microphone so you can turn it into a sample. The recording stays on this phone."
         # Every orientation, so the window can take any size: rotated, split, Stage Manager, and both
         # screens of iPhone Duo. The layout keeps no size of its own (PanelScreen in Panel.swift).
         UISupportedInterfaceOrientations:

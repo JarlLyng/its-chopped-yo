@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, edit, slices, chain, batch, presets, customPreset, saved, settings, selfTest
+    case file, edit, slices, chain, batch, record, presets, customPreset, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -315,6 +315,8 @@ final class AppModel {
             path.append(.batch)
         } else if Self.proUnlocked, f == .customPreset {
             path.append(.customPreset)
+        } else if Self.proUnlocked, f == .record {
+            path.append(.record)
         } else {
             pro = f
         }

@@ -113,6 +113,13 @@ class EditTest {
     }
 
     @Test
+    fun recordingName() {
+        assertEquals("rec_20261129_0105", Edit.recordingName(2026, 11, 29, 1, 5))
+        assertEquals("rec_20270403_2359", Edit.recordingName(2027, 4, 3, 23, 59))
+        assertEquals(120, Edit.maxRecordingSeconds)
+    }
+
+    @Test
     fun labels() {
         assertEquals(
             listOf("OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"),
