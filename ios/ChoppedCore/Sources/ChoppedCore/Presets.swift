@@ -1,9 +1,11 @@
 import Foundation
 
-/// A built-in format preset from presets/presets.json, the same file the Android app reads.
-/// Presets are named by format, never by machine (the owner's decision, so the stores accept them).
+/// A format preset: a built-in one from presets/presets.json (the same file the Android app reads),
+/// or one the user made (Pro), kept on the phone in the same JSON. Presets are named by format,
+/// never by machine (the owner's decision, so the stores accept them).
 public struct Preset: Equatable, Identifiable {
-    public enum Channels: String { case mono, stereo }
+    /// mono sums the channels as (L+R)/2; left and right keep one channel; stereo keeps them all.
+    public enum Channels: String, CaseIterable { case mono, stereo, left, right }
 
     public let id: String
     public let name: String
@@ -12,11 +14,16 @@ public struct Preset: Equatable, Identifiable {
     public let channels: Channels
     public let format: OutputFormat
 
-    /// The processing settings for this preset. Mono sums the channels as (L+R)/2 (spec section 3);
-    /// stereo keeps the channels as they are. Nothing else is touched: no trim, fade or normalize.
+    /// The processing settings for this preset (spec section 3 for the channels). Nothing else is
+    /// touched: no trim, fade or normalize.
     public func settings(dither: Bool) -> Settings {
         var s = Settings()
-        s.mono = channels == .mono ? .sum : .keep
+        switch channels {
+        case .mono: s.mono = .sum
+        case .stereo: s.mono = .keep
+        case .left: s.mono = .left
+        case .right: s.mono = .right
+        }
         s.sampleRate = sampleRate
         s.bits = bits
         s.dither = dither
@@ -27,6 +34,32 @@ public struct Preset: Equatable, Identifiable {
 
 public enum Presets {
     public enum ParseError: Error, Equatable { case invalid(String) }
+
+    /// The sample rates a user's own preset can have.
+    public static let customRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 46875, 48000, 88200, 96000]
+
+    /// A user's own preset, named and given an id by its format, so the same format is one preset.
+    public static func custom(sampleRate: Int, bits: Int, channels: Preset.Channels, format: OutputFormat) -> Preset {
+        let ch: String
+        switch channels {
+        case .mono: ch = "mono"
+        case .stereo: ch = "stereo"
+        case .left: ch = "left only"
+        case .right: ch = "right only"
+        }
+        return Preset(id: "own-\(sampleRate)-\(bits)-\(channels.rawValue)-\(format.rawValue)",
+                      name: "\(Describe.rate(sampleRate)) · \(bits)-bit · \(ch)\(format == .aiff ? " · AIFF" : "")",
+                      sampleRate: sampleRate, bits: bits, channels: channels, format: format)
+    }
+
+    /// The same JSON as presets.json, for keeping the user's own presets on the phone.
+    public static func encode(_ list: [Preset]) -> Data {
+        let items: [[String: Any]] = list.map {
+            ["id": $0.id, "name": $0.name, "sampleRate": $0.sampleRate, "bits": $0.bits,
+             "channels": $0.channels.rawValue, "format": $0.format == .aiff ? "aiff" : "wav"]
+        }
+        return (try? JSONSerialization.data(withJSONObject: ["version": 1, "presets": items], options: [.sortedKeys])) ?? Data()
+    }
 
     /// Reads presets.json. Throws on anything the app would not know how to use, so a bad file
     /// fails the tests instead of showing a broken list.
@@ -100,6 +133,26 @@ public enum Describe {
     /// 48000 → "48K", 44100 → "44.1K".
     public static func shortRate(_ hz: Int) -> String {
         String(rate(hz).dropLast(4)) + "K"
+    }
+
+    /// A preset's channels on a key: "MONO", "ST", "LEFT", "RIGHT".
+    public static func shortChannels(_ c: Preset.Channels) -> String {
+        switch c {
+        case .mono: return "MONO"
+        case .stereo: return "ST"
+        case .left: return "LEFT"
+        case .right: return "RIGHT"
+        }
+    }
+
+    /// What a preset does with the channels, in words for the display.
+    public static func channelsLine(_ c: Preset.Channels) -> String {
+        switch c {
+        case .mono: return "LEFT + RIGHT SUMMED"
+        case .stereo: return "CHANNELS AS THEY ARE"
+        case .left: return "LEFT CHANNEL ONLY"
+        case .right: return "RIGHT CHANNEL ONLY"
+        }
     }
 
     /// 1 → "MONO", 2 → "ST", n → "nCH".

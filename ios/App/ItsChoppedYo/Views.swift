@@ -22,6 +22,7 @@ struct RootView: View {
                     case .slices: SliceView()
                     case .chain: ChainView(importing: $importing)
                     case .batch: BatchView(importing: $importing)
+                    case .customPreset: CustomPresetView()
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()
@@ -306,7 +307,7 @@ struct PresetKey: View {
                 LED(on: on)
                 Spacer(minLength: DesignTokens.Spacing.sm)
                 Text(Describe.shortRate(preset.sampleRate)).font(.mono(.base))
-                Text("\(preset.bits) · \(preset.channels == .mono ? "MONO" : "ST")")
+                Text("\(preset.bits) · \(Describe.shortChannels(preset.channels))")
                     .font(.mono(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -369,7 +370,7 @@ struct PresetListView: View {
                 DisplayPanel {
                     Text("SELECTED").font(.mono(.xs)).foregroundStyle(Panel.displayText3)
                     Text(p.name).font(.mono(.lg))
-                    Text("\(p.format == .aiff ? "AIFF" : "WAV") · \(p.channels == .mono ? "LEFT + RIGHT SUMMED" : "CHANNELS AS THEY ARE")")
+                    Text("\(p.format == .aiff ? "AIFF" : "WAV") · \(Describe.channelsLine(p.channels))")
                         .foregroundStyle(Panel.displayText2)
                 }
             }
@@ -398,12 +399,39 @@ struct PresetListView: View {
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
 
             SilkLabel("YOURS")
+            VStack(spacing: DesignTokens.Spacing.sm) {
+                ForEach(model.userPresets) { p in
+                    let on = p.id == model.presetID
+                    HStack(spacing: DesignTokens.Spacing.sm) {
+                        Button {
+                            model.presetID = p.id
+                        } label: {
+                            HStack(spacing: DesignTokens.Spacing.md + 2) {
+                                LED(on: on)
+                                Text(p.name).font(.mono(.sm)).lineLimit(2).multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                            .frame(minHeight: 60)
+                        }
+                        .buttonStyle(KeyStyle(selected: on))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        Button {
+                            model.removeUserPreset(p.id)
+                        } label: {
+                            Image(systemName: "trash").frame(width: 52, height: 60)
+                        }
+                        .buttonStyle(KeyStyle())
+                        .accessibilityLabel("Delete \(p.name)")
+                    }
+                }
+            }
             Button {
-                model.pro = .customPreset
+                model.openTool(.customPreset)
             } label: {
                 HStack(spacing: DesignTokens.Spacing.md + 2) {
                     Image(systemName: "plus")
-                    Text("Your own presets").font(.token(.base))
+                    Text("Make your own preset").font(.token(.base))
                     Spacer()
                     ProTag()
                 }

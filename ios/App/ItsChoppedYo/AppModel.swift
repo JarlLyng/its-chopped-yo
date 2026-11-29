@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Where the navigation stack can go.
 enum Route: Hashable {
-    case file, edit, slices, chain, batch, presets, saved, settings, selfTest
+    case file, edit, slices, chain, batch, presets, customPreset, saved, settings, selfTest
 }
 
 /// Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -85,7 +85,12 @@ struct SliceFile {
 @Observable
 @MainActor
 final class AppModel {
+    /// The built-in presets, from presets.json.
     let presets: [Preset]
+    /// The user's own presets (Pro), kept on the phone.
+    private(set) var userPresets: [Preset]
+    /// Built-in first, then the user's own.
+    var allPresets: [Preset] { presets + userPresets }
     var path: [Route] = []
 
     var presetID: String {
@@ -150,13 +155,32 @@ final class AppModel {
     init() {
         batch = BatchModel()
         presets = Self.loadPresets()
+        let own = UserDefaults.standard.data(forKey: "userPresets").flatMap { try? Presets.parse($0) } ?? []
+        userPresets = own
+        let builtIn = presets
         let stored = UserDefaults.standard.string(forKey: "presetID")
-        presetID = presets.first { $0.id == stored }?.id ?? presets.first?.id ?? ""
+        presetID = (builtIn + own).first { $0.id == stored }?.id ?? builtIn.first?.id ?? ""
         dither = UserDefaults.standard.object(forKey: "dither") as? Bool ?? true
         playerDelegate.onFinish = { [weak self] in Task { @MainActor in self?.playing = false } }
     }
 
-    var preset: Preset? { presets.first { $0.id == presetID } }
+    var preset: Preset? { allPresets.first { $0.id == presetID } }
+
+    /// Saves a preset the user made and selects it. The same format twice is one preset.
+    func addUserPreset(_ p: Preset) {
+        if !allPresets.contains(where: { $0.id == p.id }) {
+            userPresets.append(p)
+            UserDefaults.standard.set(Presets.encode(userPresets), forKey: "userPresets")
+        }
+        presetID = p.id
+    }
+
+    /// Deletes one of the user's presets. If it was selected, the first built-in one is.
+    func removeUserPreset(_ id: String) {
+        userPresets.removeAll { $0.id == id }
+        UserDefaults.standard.set(Presets.encode(userPresets), forKey: "userPresets")
+        if presetID == id, let first = presets.first { presetID = first.id }
+    }
 
     private static func loadPresets() -> [Preset] {
         guard let url = Bundle.main.url(forResource: "presets", withExtension: "json"),
@@ -289,6 +313,8 @@ final class AppModel {
             path.append(.chain)
         } else if Self.proUnlocked, f == .batch {
             path.append(.batch)
+        } else if Self.proUnlocked, f == .customPreset {
+            path.append(.customPreset)
         } else {
             pro = f
         }
@@ -299,6 +325,7 @@ final class AppModel {
         switch f {
         case .chain: return !chainFiles.isEmpty
         case .batch: return !batch.items.isEmpty
+        case .customPreset: return !userPresets.isEmpty
         case .trim: return edit.isTrimmed
         case .fade: return edit.hasFade
         case .normalize: return edit.normalizeDB != nil

@@ -6,8 +6,9 @@ import kotlin.math.log10
 import kotlin.math.floor
 
 /**
- * A built-in format preset from presets/presets.json, the same file the iOS app reads.
- * Presets are named by format, never by machine (the owner's decision, so the stores accept them).
+ * A format preset: a built-in one from presets/presets.json (the same file the iOS app reads), or one
+ * the user made (Pro), kept on the phone in the same JSON. Presets are named by format, never by
+ * machine (the owner's decision, so the stores accept them).
  */
 data class Preset(
     val id: String,
@@ -17,14 +18,20 @@ data class Preset(
     val channels: Channels,
     val format: OutputFormat,
 ) {
-    enum class Channels { MONO, STEREO }
+    /** MONO sums the channels as (L+R)/2; LEFT and RIGHT keep one channel; STEREO keeps them all. */
+    enum class Channels(val json: String) { MONO("mono"), STEREO("stereo"), LEFT("left"), RIGHT("right") }
 
     /**
-     * The processing settings for this preset. Mono sums the channels as (L+R)/2 (spec section 3);
-     * stereo keeps the channels as they are. Nothing else is touched: no trim, fade or normalize.
+     * The processing settings for this preset (spec section 3 for the channels). Nothing else is
+     * touched: no trim, fade or normalize.
      */
     fun settings(dither: Boolean): Settings = Settings(
-        mono = if (channels == Channels.MONO) MonoMode.SUM else MonoMode.KEEP,
+        mono = when (channels) {
+            Channels.MONO -> MonoMode.SUM
+            Channels.STEREO -> MonoMode.KEEP
+            Channels.LEFT -> MonoMode.LEFT
+            Channels.RIGHT -> MonoMode.RIGHT
+        },
         sampleRate = sampleRate,
         bits = bits,
         dither = dither,
@@ -34,6 +41,37 @@ data class Preset(
 
 object Presets {
     class ParseException(message: String) : Exception(message)
+
+    /** The sample rates a user's own preset can have. */
+    val customRates = listOf(8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 46875, 48000, 88200, 96000)
+
+    /** A user's own preset, named and given an id by its format, so the same format is one preset. */
+    fun custom(sampleRate: Int, bits: Int, channels: Preset.Channels, format: OutputFormat): Preset {
+        val ch = when (channels) {
+            Preset.Channels.MONO -> "mono"
+            Preset.Channels.STEREO -> "stereo"
+            Preset.Channels.LEFT -> "left only"
+            Preset.Channels.RIGHT -> "right only"
+        }
+        val fmt = if (format == OutputFormat.AIFF) "aiff" else "wav"
+        return Preset(
+            id = "own-$sampleRate-$bits-${channels.json}-$fmt",
+            name = "${Describe.rate(sampleRate)} · $bits-bit · $ch${if (format == OutputFormat.AIFF) " · AIFF" else ""}",
+            sampleRate = sampleRate, bits = bits, channels = channels, format = format,
+        )
+    }
+
+    /** The same JSON as presets.json, for keeping the user's own presets on the phone. */
+    fun encode(list: List<Preset>): String {
+        val arr = org.json.JSONArray()
+        list.forEach { p ->
+            arr.put(
+                JSONObject().put("id", p.id).put("name", p.name).put("sampleRate", p.sampleRate).put("bits", p.bits)
+                    .put("channels", p.channels.json).put("format", if (p.format == OutputFormat.AIFF) "aiff" else "wav"),
+            )
+        }
+        return JSONObject().put("version", 1).put("presets", arr).toString()
+    }
 
     /**
      * Reads presets.json. Throws on anything the app would not know how to use, so a bad file
@@ -54,11 +92,8 @@ object Presets {
                     name = p.getString("name"),
                     sampleRate = p.getInt("sampleRate"),
                     bits = p.getInt("bits"),
-                    channels = when (p.getString("channels")) {
-                        "mono" -> Preset.Channels.MONO
-                        "stereo" -> Preset.Channels.STEREO
-                        else -> throw ParseException("bad channels")
-                    },
+                    channels = Preset.Channels.entries.firstOrNull { it.json == p.getString("channels") }
+                        ?: throw ParseException("bad channels"),
                     format = when (p.getString("format")) {
                         "wav" -> OutputFormat.WAV
                         "aiff" -> OutputFormat.AIFF
@@ -86,6 +121,22 @@ object Describe {
         val frac = hz % 1000
         if (frac == 0) return "$whole kHz"
         return "$whole.${frac.toString().padStart(3, '0').trimEnd('0')} kHz"
+    }
+
+    /** A preset's channels on a key: "MONO", "ST", "LEFT", "RIGHT". */
+    fun shortChannels(c: Preset.Channels): String = when (c) {
+        Preset.Channels.MONO -> "MONO"
+        Preset.Channels.STEREO -> "ST"
+        Preset.Channels.LEFT -> "LEFT"
+        Preset.Channels.RIGHT -> "RIGHT"
+    }
+
+    /** What a preset does with the channels, in words for the display. */
+    fun channelsLine(c: Preset.Channels): String = when (c) {
+        Preset.Channels.MONO -> "LEFT + RIGHT SUMMED"
+        Preset.Channels.STEREO -> "CHANNELS AS THEY ARE"
+        Preset.Channels.LEFT -> "LEFT CHANNEL ONLY"
+        Preset.Channels.RIGHT -> "RIGHT CHANNEL ONLY"
     }
 
     /** 1 → "mono", 2 → "stereo", n → "n ch". */
