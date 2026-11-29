@@ -85,6 +85,30 @@ public struct Edit: Equatable {
         "\(base)_chain.\(AudioFile.fileExtension(format))"
     }
 
+    /// Whether a file name has an extension this app reads: wav, wave, aif, aiff or aifc, in any case.
+    /// A batch skips other files without opening them.
+    public static func isAudioName(_ name: String) -> Bool {
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
+        return ["wav", "wave", "aif", "aiff", "aifc"].contains(name[name.index(after: dot)...].lowercased())
+    }
+
+    /// Where a batch writes one file: the same folders, the name with the format's extension.
+    /// "kicks/808.aiff" → "kicks/808.wav".
+    public static func batchOutputPath(_ relative: String, format: OutputFormat) -> String {
+        var parts = relative.split(separator: "/").map(String.init)
+        guard let last = parts.popLast() else { return "" }
+        var base = last
+        if let dot = last.lastIndex(of: "."), dot != last.startIndex { base = String(last[..<dot]) }
+        parts.append("\(base).\(AudioFile.fileExtension(format))")
+        return parts.joined(separator: "/")
+    }
+
+    /// The folder a batch writes into: "drums chopped", or "chopped" when the files came one by one.
+    public static func batchFolderName(_ source: String?) -> String {
+        guard let source, !source.isEmpty else { return "chopped" }
+        return "\(source) chopped"
+    }
+
     /// "OFF", "10 MS", "1 S", "2 S".
     public static func msLabel(_ ms: Int) -> String {
         if ms == 0 { return "OFF" }

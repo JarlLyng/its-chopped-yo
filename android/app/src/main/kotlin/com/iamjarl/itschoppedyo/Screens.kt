@@ -152,7 +152,11 @@ private fun ui(size: TextUnit, weight: FontWeight = FontWeight.Normal) = TextSty
 @Composable
 fun AppScreens(model: AppModel) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (model.importTarget == AppModel.ImportTarget.CHAIN) model.addToChain(uris) else model.open(uris)
+        when (model.importTarget) {
+            AppModel.ImportTarget.CHAIN -> model.addToChain(uris)
+            AppModel.ImportTarget.BATCH_FILES -> model.batch.addFiles(uris)
+            AppModel.ImportTarget.FILE -> model.open(uris)
+        }
     }
     val doImport = { model.importTarget = AppModel.ImportTarget.FILE; importer.launch(importTypes) }
     val doChainImport = { model.importTarget = AppModel.ImportTarget.CHAIN; importer.launch(importTypes) }
@@ -163,6 +167,7 @@ fun AppScreens(model: AppModel) {
         Screen.EDIT -> EditScreen(model)
         Screen.SLICES -> SliceScreen(model)
         Screen.CHAIN -> ChainScreen(model, doChainImport)
+        Screen.BATCH -> BatchScreen(model) { model.importTarget = AppModel.ImportTarget.BATCH_FILES; importer.launch(importTypes) }
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
         Screen.SETTINGS -> SettingsScreen(model)
@@ -1374,5 +1379,121 @@ private fun ChainRow(model: AppModel, i: Int, f: LoadedFile) {
         Key(Modifier.size(44.dp).semantics { contentDescription = "Remove ${f.name}" }, onClick = { model.removeFromChain(i) }) {
             Text("✕", style = ui(Size.base), modifier = Modifier.align(Alignment.Center))
         }
+    }
+}
+
+// ---- Batch (Pro)
+
+/**
+ * The batch screen. Reached from the BATCH key on the start screen (only in debug builds until
+ * purchases exist). The same screen and words as BatchView on iOS.
+ */
+@Composable
+private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
+    val batch = model.batch
+    val folderIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { batch.addFolder(it) } }
+    val folderOut = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val p = model.preset
+        if (uri != null && p != null) batch.run(p.settings(model.dither), uri)
+    }
+    val preset = model.preset
+
+    PanelScreen(bottom = {
+        if (batch.running) {
+            Key(Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, onClick = { batch.stop() }) {
+                Text("Stop", style = ui(Size.lg, FontWeight.Bold), modifier = Modifier.align(Alignment.Center))
+            }
+        } else {
+            Pad(Modifier.weight(1f).height(64.dp), enabled = batch.items.isNotEmpty(), onClick = { folderOut.launch(null) }) {
+                Text(
+                    if (batch.items.isEmpty()) "Convert" else "Convert ${batch.items.size} file${if (batch.items.size == 1) "" else "s"}",
+                    style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+    }) {
+        PanelHeader("BATCH", "Batch") { model.back() }
+
+        DisplayPanel {
+            Row(Modifier.fillMaxWidth()) {
+                Text(if (batch.running) "CONVERTING" else if (batch.finished) "DONE" else "READY", style = mono(Size.xs), color = Panel.displayText)
+                Spacer(Modifier.weight(1f))
+                Text("FILES ${batch.total}", style = mono(Size.xs), color = Panel.displayText3)
+            }
+            Spacer(Modifier.height(DesignTokens.Spacing.md))
+            Text(
+                when {
+                    batch.running -> "${batch.done} / ${batch.total}"
+                    batch.finished -> "${batch.written} WRITTEN"
+                    batch.items.isEmpty() -> "NO FILES"
+                    else -> "${batch.total} FILE${if (batch.total == 1) "" else "S"}"
+                },
+                style = mono(Size.xl), color = Panel.displayText, maxLines = 1,
+            )
+            val fraction = if (batch.total > 0) batch.done.toFloat() / batch.total else 0f
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Panel.displayDim)) {
+                Box(Modifier.fillMaxWidth(fraction).height(8.dp).background(Panel.displayText))
+            }
+            Text(
+                batch.current ?: batch.resultFolder?.takeIf { batch.finished }?.let { f ->
+                    if (batch.skipped.isEmpty()) f else "$f · ${batch.skipped.size} SKIPPED"
+                } ?: preset?.let { p ->
+                    "OUT ${Describe.shortRate(p.sampleRate)} · ${p.bits}B · ${if (p.channels == Preset.Channels.MONO) "MONO" else "ST"} · ${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"}"
+                } ?: " ",
+                style = mono(Size.xs), color = Panel.displayText2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        batch.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
+
+        SilkLabel("IN") {
+            Text(
+                "CLEAR", style = mono(Size.xs, 0.14f),
+                color = if (batch.items.isEmpty() || batch.running) DesignTokens.Palette.Text.disabled else DesignTokens.Palette.Text.secondary,
+                modifier = Modifier.clickable(enabled = batch.items.isNotEmpty() && !batch.running, role = Role.Button) { batch.clear() }
+                    .padding(vertical = DesignTokens.Spacing.md),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            listOf(Triple("FILES", "Add files", addFiles), Triple("FOLDER", "Add a folder", { folderIn.launch(null) })).forEach { (key, label, action) ->
+                Key(
+                    Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
+                    enabled = !batch.running, onClick = action,
+                ) {
+                    Text(key, style = mono(Size.sm, 0.08f), modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = DesignTokens.Spacing.md))
+                }
+            }
+        }
+        if (batch.items.isEmpty()) {
+            Text(
+                "Add files, or a folder with everything in it and its subfolders. Each file is converted with the format below.",
+                style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
+                batch.items.forEach { Text(it.relative, style = mono(Size.xs), color = DesignTokens.Palette.Text.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+
+        SilkLabel("FORMAT")
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
+        }
+
+        if (batch.finished && batch.skipped.isNotEmpty()) {
+            SilkLabel("SKIPPED")
+            Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+                batch.skipped.forEach { (path, reason) ->
+                    Column {
+                        Text(path, style = mono(Size.xs), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(reason, style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary)
+                    }
+                }
+            }
+        }
+
+        Text(
+            "Convert asks for a folder to save into. A new folder, \"${Edit.batchFolderName(batch.sourceName)}\", is made there with the same subfolders.",
+            style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        )
     }
 }
