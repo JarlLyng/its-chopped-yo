@@ -21,10 +21,15 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        // The Sentry DSN, empty unless a tester build passes -PsentryDsn=... (or sets it in
+        // ~/.gradle/gradle.properties, never in this repo). Empty means Sentry never starts.
+        val sentryDsn = providers.gradleProperty("sentryDsn").orElse("").get().trim()
+        buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "").replace("\"", "")}\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -50,6 +55,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.core:core-ktx:1.16.0")
+    // Anonymous crash reports (Telemetry.kt). Pinned: check the anonymity again at every upgrade.
+    implementation("io.sentry:sentry-android-core:8.64.0")
 }
 
 val copyTestdataAssets = tasks.register<Sync>("copyTestdataAssets") {
