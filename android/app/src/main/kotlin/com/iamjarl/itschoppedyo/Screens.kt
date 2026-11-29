@@ -152,15 +152,17 @@ private fun ui(size: TextUnit, weight: FontWeight = FontWeight.Normal) = TextSty
 @Composable
 fun AppScreens(model: AppModel) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        model.open(uris)
+        if (model.importTarget == AppModel.ImportTarget.CHAIN) model.addToChain(uris) else model.open(uris)
     }
-    val doImport = { importer.launch(importTypes) }
+    val doImport = { model.importTarget = AppModel.ImportTarget.FILE; importer.launch(importTypes) }
+    val doChainImport = { model.importTarget = AppModel.ImportTarget.CHAIN; importer.launch(importTypes) }
 
     when (model.screen) {
         Screen.START -> StartScreen(model, doImport)
         Screen.FILE -> FileScreen(model)
         Screen.EDIT -> EditScreen(model)
         Screen.SLICES -> SliceScreen(model)
+        Screen.CHAIN -> ChainScreen(model, doChainImport)
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
         Screen.SETTINGS -> SettingsScreen(model)
@@ -560,13 +562,19 @@ private fun PresetKey(model: AppModel, preset: Preset, modifier: Modifier) {
 }
 
 /** Hands out the file, or every slice when slicing is on. */
-private fun share(context: Context, output: Output) {
+private fun share(context: Context, output: Output) =
+    shareFiles(context, if (output.slices.isEmpty()) listOf(output.file) else output.slices.map { it.file })
+
+/** Hands out one file, or several. */
+private fun shareFiles(context: Context, files: List<java.io.File>) {
+    if (files.isEmpty()) return
     fun uri(f: java.io.File) = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
-    val send = if (output.slices.isEmpty()) {
-        Intent(Intent.ACTION_SEND).setType(AppModel.mimeFor(output.file.extension)).putExtra(Intent.EXTRA_STREAM, uri(output.file))
+    val type = AppModel.mimeFor(files[0].extension)
+    val send = if (files.size == 1) {
+        Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri(files[0]))
     } else {
-        Intent(Intent.ACTION_SEND_MULTIPLE).setType(AppModel.mimeFor(output.file.extension))
-            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(output.slices.map { uri(it.file) }))
+        Intent(Intent.ACTION_SEND_MULTIPLE).setType(type)
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { uri(it) }))
     }
     context.startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }
@@ -670,8 +678,6 @@ private fun PresetScreen(model: AppModel) {
 @Composable
 private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
     val context = LocalContext.current
-    val output = model.output
-    val preset = model.preset
     PanelScreen(bottom = {
         Pad(Modifier.weight(2f).height(64.dp), onClick = { model.newFile(); doImport() }) {
             Text(
@@ -680,8 +686,8 @@ private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
             )
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
-            onClick = { output?.let { share(context, it) } },
+            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = model.savedShareFiles.isNotEmpty(),
+            onClick = { shareFiles(context, model.savedShareFiles) },
         ) {
             Text("Share", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
         }
@@ -701,13 +707,7 @@ private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Panel.displayText))
             Spacer(Modifier.height(DesignTokens.Spacing.xxl))
             model.saved?.let { Text(it, style = mono(Size.sm), color = Panel.displayText) }
-            if (output != null && preset != null) {
-                val what = if (model.savedCount > 1) "${model.savedCount} FILES" else Describe.size(output.bytes.size.toLong())
-                Text(
-                    Describe.outLine(output.audio, preset.bits, preset.format).removePrefix("OUT ") + " · " + what,
-                    style = mono(Size.sm), color = Panel.displayText2,
-                )
-            }
+            model.savedSummary?.let { Text(it, style = mono(Size.sm), color = Panel.displayText2) }
         }
         Text(
             if (model.savedCount > 1) "Put the files on your sampler the way its manual says: a card, USB or the maker's transfer app."
@@ -1202,5 +1202,177 @@ private fun SliceScreen(model: AppModel) {
             style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
         )
         model.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
+    }
+}
+
+// ---- Chain (Pro)
+
+/**
+ * Pro: a sample chain (spec section 10). Several files in order, each in its own slot as long as the
+ * longest file and filled with silence, joined into one file for samplers that slice evenly. Reached
+ * from the CHAIN key on the start screen (only in debug builds until purchases exist). Uses the
+ * preset only: trim, fades and normalize belong to the file screen. The same screen and words as
+ * ChainView on iOS.
+ */
+@Composable
+private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
+    val context = LocalContext.current
+    val saver = rememberLauncherForActivityResult(CreateAudioDocument) { uri -> uri?.let { model.saveChainTo(it) } }
+    val output = model.chainOutput
+    val preset = model.preset
+    val playingChain = model.playing && model.playingChain
+    val slots = model.chainSlotCount
+
+    PanelScreen(bottom = {
+        Pad(Modifier.weight(2f).height(64.dp), enabled = output != null, onClick = {
+            if (output != null) saver.launch(model.exportMime to output.file.name)
+        }) {
+            Text("Save chain", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        }
+        Key(
+            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
+            onClick = { output?.let { shareFiles(context, listOf(it.file)) } },
+        ) {
+            Text("Share", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+        }
+    }) {
+        PanelHeader("CHAIN", "Sample chain") { model.stop(); model.back() }
+
+        DisplayPanel {
+            Row(Modifier.fillMaxWidth()) {
+                Text("FILES ${model.chainFiles.size} · SLOTS $slots", style = mono(Size.xs), color = Panel.displayText)
+                Spacer(Modifier.weight(1f))
+                if (output != null && slots > 0) {
+                    Text(
+                        "EACH ${Describe.shortDuration(output.audio.frameCount / slots, output.audio.sampleRate)}",
+                        style = mono(Size.xs), color = Panel.displayText,
+                    )
+                }
+            }
+            val marks = if (output != null && slots > 1) (1 until slots).map { it.toFloat() / slots } else emptyList()
+            val playingSlot = if (model.playingChain) model.playingSlice else null
+            Box(
+                Modifier.fillMaxWidth().height(100.dp)
+                    .semantics { contentDescription = "${model.chainFiles.size} files in $slots slots. Tap a slot to play its file." }
+                    .pointerInput(output, slots) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                            val o = output ?: return@awaitEachGesture
+                            if (slots <= 0) return@awaitEachGesture
+                            val slot = ((up.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 0.999999f) * slots).toInt()
+                            if (slot in o.slices.indices) model.playSlot(slot)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (output != null && playingSlot != null && playingSlot in output.slices.indices && output.audio.frameCount > 0) {
+                    val sl = output.slices[playingSlot]
+                    Canvas(Modifier.fillMaxSize()) {
+                        val x0 = size.width * sl.start / output.audio.frameCount
+                        val x1 = size.width * sl.end / output.audio.frameCount
+                        drawRect(Panel.displayDim, topLeft = Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(x1 - x0, size.height))
+                    }
+                }
+                WaveformDisplay(output?.waveform ?: emptyList(), playingChain, marks) { model.progress() }
+                if (model.chainWorking) CircularProgressIndicator(color = Panel.displayText)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (output != null && preset != null) {
+                    Text(
+                        Describe.outLine(output.audio, preset.bits, preset.format), style = mono(Size.sm), color = Panel.displayInk,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Panel.displayText)
+                            .padding(horizontal = DesignTokens.Spacing.sm, vertical = 2.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(Describe.shortDuration(output.audio.frameCount, output.audio.sampleRate), style = mono(Size.sm), color = Panel.displayText2)
+                } else {
+                    Text(if (model.chainFiles.isEmpty()) "NO FILES" else " ", style = mono(Size.sm), color = Panel.displayText2)
+                }
+            }
+        }
+
+        Key(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp), selected = playingChain, radius = DesignTokens.Radius.lg - 2.dp,
+            enabled = output != null, onClick = { model.toggleChainPlay() },
+        ) {
+            Row(
+                Modifier.padding(horizontal = DesignTokens.Spacing.md + 2.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm + 2.dp),
+            ) {
+                Led(playingChain && model.playingSlice == null)
+                Text(if (playingChain) "■" else "▶", style = ui(Size.base))
+                Text(if (playingChain) "STOP" else "PLAY", style = mono(Size.sm, 0.08f))
+                Text("the chain", style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary)
+            }
+        }
+        model.chainError?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
+
+        SilkLabel("FILES") {
+            Text(
+                "ADD +", style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.secondary,
+                modifier = Modifier.clickable(role = Role.Button) { doChainImport() }
+                    .padding(vertical = DesignTokens.Spacing.md)
+                    .semantics { contentDescription = "Add files" },
+            )
+        }
+        if (model.chainFiles.isEmpty()) {
+            Text("Add the files to join. Each one gets its own slot, in the order shown.", style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary)
+        }
+        model.chainFiles.forEachIndexed { i, f -> ChainRow(model, i, f) }
+
+        SilkLabel("SLOTS")
+        val steps = Edit.chainSlotSteps(model.chainFiles.size)
+        val i = steps.indexOf(slots).coerceAtLeast(0)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Key(
+                Modifier.size(56.dp).semantics { contentDescription = "Fewer slots" },
+                enabled = steps.isNotEmpty() && i > 0, onClick = { model.updateChainSlots(steps[i - 1]) },
+            ) { Text("−", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+            Text(if (steps.isEmpty()) "–" else "$slots", style = mono(Size.xl), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Key(
+                Modifier.size(56.dp).semantics { contentDescription = "More slots" },
+                enabled = steps.isNotEmpty() && i < steps.lastIndex, onClick = { model.updateChainSlots(steps[i + 1]) },
+            ) { Text("+", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center)) }
+        }
+        Text(
+            "Each slot is as long as the longest file; shorter files are followed by silence. Slice the chain on the sampler into as many equal parts as there are slots.",
+            style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        )
+
+        SilkLabel("FORMAT")
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** One file in the chain: its number, name and format, and keys to move it or take it out. */
+@Composable
+private fun ChainRow(model: AppModel, i: Int, f: LoadedFile) {
+    val shape = RoundedCornerShape(DesignTokens.Radius.md)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(Panel.key).border(1.dp, Panel.keyBorder, shape)
+            .padding(start = DesignTokens.Spacing.md, end = DesignTokens.Spacing.xs, top = DesignTokens.Spacing.xs, bottom = DesignTokens.Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+    ) {
+        Text(if (i + 1 < 10) "0${i + 1}" else "${i + 1}", style = mono(Size.sm), color = DesignTokens.Palette.Text.tertiary)
+        Column(Modifier.weight(1f)) {
+            Text(f.name, style = ui(Size.base), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${Describe.shortRate(f.audio.sampleRate)} · ${Describe.shortChannels(f.audio.channels.size)} · ${Describe.shortDuration(f.audio.frameCount, f.audio.sampleRate)}",
+                style = mono(Size.xs), color = DesignTokens.Palette.Text.tertiary,
+            )
+        }
+        Key(Modifier.size(44.dp).semantics { contentDescription = "Move ${f.name} up" }, enabled = i > 0, onClick = { model.moveInChain(i, -1) }) {
+            Text("↑", style = ui(Size.base), modifier = Modifier.align(Alignment.Center))
+        }
+        Key(
+            Modifier.size(44.dp).semantics { contentDescription = "Move ${f.name} down" }, enabled = i < model.chainFiles.lastIndex,
+            onClick = { model.moveInChain(i, 1) },
+        ) { Text("↓", style = ui(Size.base), modifier = Modifier.align(Alignment.Center)) }
+        Key(Modifier.size(44.dp).semantics { contentDescription = "Remove ${f.name}" }, onClick = { model.removeFromChain(i) }) {
+            Text("✕", style = ui(Size.base), modifier = Modifier.align(Alignment.Center))
+        }
     }
 }

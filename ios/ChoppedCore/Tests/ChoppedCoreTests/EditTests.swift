@@ -76,6 +76,15 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(Edit.sliceSteps.last, 64)
     }
 
+    func testChainSlotsAndName() {
+        XCTAssertEqual(Edit.chainSlotSteps(count: 3), [3, 4, 8, 16, 32, 64])
+        XCTAssertEqual(Edit.chainSlotSteps(count: 8), [8, 16, 32, 64])
+        XCTAssertEqual(Edit.chainSlotSteps(count: 70), [70])
+        XCTAssertEqual(Edit.chainSlotSteps(count: 0), [])
+        XCTAssertEqual(Edit.chainFileName("kick", format: .wav), "kick_chain.wav")
+        XCTAssertEqual(Edit.chainFileName("kick", format: .aiff), "kick_chain.aif")
+    }
+
     func testLabels() {
         XCTAssertEqual(Edit.fadeSteps.map(Edit.msLabel),
                        ["OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"])

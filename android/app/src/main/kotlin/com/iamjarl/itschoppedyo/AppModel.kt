@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where the back stack can go. */
-enum class Screen { START, FILE, EDIT, SLICES, PRESETS, SAVED, SETTINGS, SELF_TEST }
+enum class Screen { START, FILE, EDIT, SLICES, CHAIN, PRESETS, SAVED, SETTINGS, SELF_TEST }
 
 /**
  * Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -100,6 +100,31 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     /** How many files the last save wrote: 1, or the number of slices. */
     var savedCount by mutableStateOf(1)
         private set
+    /** The line under SAVED, and what Share hands out there, set when something is saved. */
+    var savedSummary by mutableStateOf<String?>(null)
+        private set
+    var savedShareFiles by mutableStateOf<List<File>>(emptyList())
+        private set
+
+    /** Where the system's file picker sends what the user picks. */
+    enum class ImportTarget { FILE, CHAIN }
+    var importTarget = ImportTarget.FILE
+
+    // The chain (spec section 10): files in order, slots, and the joined result.
+    var chainFiles by mutableStateOf<List<LoadedFile>>(emptyList())
+        private set
+    /** How many slots, or null for one per file. */
+    var chainSlots by mutableStateOf<Int?>(null)
+        private set
+    var chainOutput by mutableStateOf<Output?>(null)
+        private set
+    var chainWorking by mutableStateOf(false)
+        private set
+    var chainError by mutableStateOf<String?>(null)
+    /** Whether the player is playing the chain, not the file screen's result. */
+    var playingChain by mutableStateOf(false)
+        private set
+    private var chainGeneration = 0
 
     /**
      * Pro tools that have a screen open in debug builds, so they can be tried before purchases
@@ -126,12 +151,14 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         presetId = id
         prefs.edit().putString("presetID", id).apply()
         reprocess()
+        rebuildChain()
     }
 
     fun setDitherOn(on: Boolean) {
         dither = on
         prefs.edit().putBoolean("dither", on).apply()
         reprocess()
+        rebuildChain()
     }
 
     // ---- Input
@@ -260,6 +287,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         when {
             proUnlocked && f in listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE) -> push(Screen.EDIT)
             proUnlocked && f == ProFeature.SLICES -> push(Screen.SLICES)
+            proUnlocked && f == ProFeature.CHAIN -> push(Screen.CHAIN)
             else -> pro = f
         }
     }
@@ -270,6 +298,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         ProFeature.FADE -> edit.hasFade
         ProFeature.NORMALIZE -> edit.normalizeDb != null
         ProFeature.SLICES -> sliceCount != null
+        ProFeature.CHAIN -> chainFiles.isNotEmpty()
         else -> false
     }
 
@@ -293,19 +322,35 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     fun togglePlay() {
         if (playing) { stop(); return }
         val o = output ?: return
-        play(o.file, null)
+        play(o.file, null, false)
     }
 
     /** Plays one slice, or stops if that slice is already playing. */
     fun playSlice(k: Int) {
-        if (playing && playingSlice == k) { stop(); return }
+        if (playing && !playingChain && playingSlice == k) { stop(); return }
         val o = output ?: return
         if (k !in o.slices.indices) return
         stop()
-        play(o.slices[k].file, k)
+        play(o.slices[k].file, k, false)
     }
 
-    private fun play(f: File, slice: Int?) {
+    /** Plays the whole chain, or stops it. */
+    fun toggleChainPlay() {
+        if (playing) { stop(); return }
+        val o = chainOutput ?: return
+        play(o.file, null, true)
+    }
+
+    /** Plays the file in one slot of the chain, or stops if that slot is already playing. */
+    fun playSlot(k: Int) {
+        if (playing && playingChain && playingSlice == k) { stop(); return }
+        val o = chainOutput ?: return
+        if (k !in o.slices.indices) return
+        stop()
+        play(o.slices[k].file, k, true)
+    }
+
+    private fun play(f: File, slice: Int?, chain: Boolean) {
         try {
             player = MediaPlayer().apply {
                 setDataSource(f.path)
@@ -315,6 +360,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             }
             playing = true
             playingSlice = slice
+            playingChain = chain
         } catch (e: Exception) {
             error = "Could not play the file."
         }
@@ -325,6 +371,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         player = null
         playing = false
         playingSlice = null
+        playingChain = false
     }
 
     /** How far playback has come across the whole result, 0 to 1, for the playhead on the display. */
@@ -336,7 +383,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             0f
         }
         val k = playingSlice ?: return at
-        val o = output ?: return at
+        val o = (if (playingChain) chainOutput else output) ?: return at
         if (k !in o.slices.indices || o.audio.frameCount == 0) return at
         val s = o.slices[k]
         return (s.start + at * (s.end - s.start)) / o.audio.frameCount
@@ -358,6 +405,10 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             if (ok) {
                 saved = withContext(Dispatchers.IO) { displayName(uri) }
                 savedCount = 1
+                preset?.let { p ->
+                    savedSummary = Describe.outLine(o.audio, p.bits, p.format).removePrefix("OUT ") + " · " + Describe.size(o.bytes.size.toLong())
+                }
+                savedShareFiles = listOf(o.file)
                 if (screen != Screen.SAVED) push(Screen.SAVED)
             } else {
                 error = "Could not save the file."
@@ -393,9 +444,143 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             if (folder != null) {
                 saved = folder
                 savedCount = o.slices.size
+                preset?.let { p ->
+                    savedSummary = Describe.outLine(o.audio, p.bits, p.format).removePrefix("OUT ") + " · ${o.slices.size} FILES"
+                }
+                savedShareFiles = o.slices.map { it.file }
                 if (screen != Screen.SAVED) push(Screen.SAVED)
             } else {
                 error = "Could not save the slices."
+            }
+        }
+    }
+
+    /** Writes the chain into the document the user created with the system's save dialog. */
+    fun saveChainTo(uri: Uri) {
+        val o = chainOutput ?: return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.bytes) } != null
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (ok) {
+                saved = withContext(Dispatchers.IO) { displayName(uri) }
+                savedCount = 1
+                preset?.let { p ->
+                    savedSummary = Describe.outLine(o.audio, p.bits, p.format).removePrefix("OUT ") + " · $chainSlotCount SLOTS"
+                }
+                savedShareFiles = listOf(o.file)
+                if (screen != Screen.SAVED) push(Screen.SAVED)
+            } else {
+                chainError = "Could not save the chain."
+            }
+        }
+    }
+
+    // ---- Chain
+
+    /** The slots in use: the chosen count, or one per file. */
+    val chainSlotCount: Int get() = chainSlots ?: chainFiles.size
+
+    /** Adds the picked files to the end of the chain. Files that cannot be read are skipped and named. */
+    fun addToChain(uris: List<Uri>) {
+        scope.launch {
+            val skipped = mutableListOf<String>()
+            val added = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val name = displayName(uri)
+                    try {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException()
+                        LoadedFile(name.substringBeforeLast('.'), AudioFile.read(bytes), emptyList())
+                    } catch (e: Exception) {
+                        skipped.add(name)
+                        null
+                    }
+                }
+            }
+            chainFiles = chainFiles + added
+            chainError = if (skipped.isEmpty()) null else "Skipped, not a WAV or AIFF file this app can read: ${skipped.joinToString(", ")}."
+            chainSlots?.let { if (it < chainFiles.size) chainSlots = null }
+            rebuildChain()
+        }
+    }
+
+    /** Moves a file one place up (-1) or down (+1). */
+    fun moveInChain(i: Int, by: Int) {
+        val j = i + by
+        if (i !in chainFiles.indices || j !in chainFiles.indices) return
+        chainFiles = chainFiles.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
+        rebuildChain()
+    }
+
+    fun removeFromChain(i: Int) {
+        if (i !in chainFiles.indices) return
+        chainFiles = chainFiles.filterIndexed { k, _ -> k != i }
+        if (chainFiles.isEmpty()) chainSlots = null
+        rebuildChain()
+    }
+
+    /** Slots: null for one per file, or a count from [Edit.chainSlotSteps]. */
+    fun updateChainSlots(n: Int?) {
+        chainSlots = if (n == chainFiles.size) null else n
+        rebuildChain()
+    }
+
+    /**
+     * Joins the chain with the current preset (spec section 10). Trim, fades and normalize belong to
+     * the file screen and are not used here. A newer run wins over an older one.
+     */
+    fun rebuildChain() {
+        if (playingChain) stop()
+        val run = ++chainGeneration
+        val p = preset
+        if (p == null || chainFiles.isEmpty()) {
+            chainOutput = null
+            chainWorking = false
+            return
+        }
+        val settings = p.settings(dither)
+        val files = chainFiles
+        val slots = chainSlots
+        chainWorking = true
+        scope.launch {
+            val result = withContext(Dispatchers.Default) {
+                try {
+                    val items = files.map { Processing.process(it.audio, settings) }
+                    val chained = Processing.chain(items, slots)
+                    val bytes = Processing.encode(chained, settings)
+                    val dir = File(context.cacheDir, "chain").apply { deleteRecursively(); mkdirs() }
+                    val slotDir = File(dir, "slots").apply { mkdirs() }
+                    val out = File(dir, Edit.chainFileName(files[0].name, settings.format))
+                    out.writeBytes(bytes)
+                    // Each slot's file on its own, to play from the display.
+                    val size = items.maxOf { it.frameCount }
+                    val slotFiles = items.mapIndexed { j, item ->
+                        val b = Processing.encode(item, settings)
+                        val sf = File(slotDir, "slot_$j.${AudioFile.fileExtension(settings.format)}")
+                        sf.writeBytes(b)
+                        SliceFile(sf, b, j * size, j * size + item.frameCount)
+                    }
+                    Result.success(Output(chained, out, bytes, waveform(chained, 160), slotFiles))
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+            }
+            if (run != chainGeneration) return@launch
+            chainWorking = false
+            result.onSuccess {
+                chainOutput = it
+                if (chainError?.startsWith("A stereo preset") == true) chainError = null
+            }.onFailure { e ->
+                chainOutput = null
+                chainError = if ((e as? ChoppedException)?.reason == ChoppedException.Reason.CHAIN_MISMATCH) {
+                    "A stereo preset keeps each file as it is, so mono and stereo files cannot share a chain. Pick a mono preset to mix them all to mono."
+                } else {
+                    "Could not join these files."
+                }
             }
         }
     }
