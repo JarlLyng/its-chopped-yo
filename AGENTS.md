@@ -90,8 +90,12 @@ a tap on a slot plays its file, and Save writes one file "<first name>_chain". T
 (`BatchView.swift` with `BatchModel`, `Batch.kt` with `BatchScreen`), converts files or a whole
 folder with one preset into a new folder "<folder> chopped" inside one the user picks, keeping the
 subfolders; files are read and written one at a time, and what cannot be read is listed with the
-reason. All four open only in debug builds (`proUnlocked`) until purchases exist; release builds
-still show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
+reason. The fifth, your own preset (`CustomPresetView.swift`, `CustomPresetScreen`), makes a preset
+from a list of sample rates, 16 or 24 bit, mono (L+R), left only, right only or stereo, and WAV or
+AIFF; it is named and given an id by its format (`Presets.custom`), so the same format is one
+preset, and the user's presets are kept on the phone in the same JSON as presets.json. All five
+open only in debug builds (`proUnlocked`) until purchases exist; release builds still show the Pro
+sheet. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
@@ -108,8 +112,9 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro yet: purchases are not wired. Trim, fade, normalize, slices, chains and batch have a
-  screen in debug builds only; record and own presets have none. A chain and a batch use the preset
+- No Pro yet: purchases are not wired. Trim, fade, normalize, slices, chains, batch and own
+  presets have a screen in debug builds only; record has none. Own presets have no free name and
+  no free sample rate: the rate is one from `Presets.customRates`. A chain and a batch use the preset
   alone, not trim, fades or normalize.
 - Only WAV and AIFF in (the owner's decision for the first version): no MP3, M4A, FLAC or CAF. No
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).

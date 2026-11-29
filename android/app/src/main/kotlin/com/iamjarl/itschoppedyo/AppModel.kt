@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where the back stack can go. */
-enum class Screen { START, FILE, EDIT, SLICES, CHAIN, BATCH, PRESETS, SAVED, SETTINGS, SELF_TEST }
+enum class Screen { START, FILE, EDIT, SLICES, CHAIN, BATCH, PRESETS, CUSTOM_PRESET, SAVED, SETTINGS, SELF_TEST }
 
 /**
  * Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -64,17 +64,27 @@ class SliceFile(val file: File, val bytes: ByteArray, val start: Int, val end: I
 class AppModel(private val context: Context, private val scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** The built-in presets, from presets.json. */
     val presets: List<Preset> = try {
         Presets.parse(context.assets.open("presets.json").use { it.readBytes().toString(Charsets.UTF_8) })
     } catch (e: Exception) {
         emptyList()
     }
 
+    /** The user's own presets (Pro), kept on the phone. */
+    var userPresets by mutableStateOf(
+        prefs.getString("userPresets", null)?.let { try { Presets.parse(it) } catch (e: Exception) { null } } ?: emptyList()
+    )
+        private set
+
+    /** Built-in first, then the user's own. */
+    val allPresets: List<Preset> get() = presets + userPresets
+
     val stack = mutableStateListOf(Screen.START)
     val screen: Screen get() = stack.last()
 
     var presetId by mutableStateOf(
-        prefs.getString("presetID", null)?.takeIf { id -> presets.any { it.id == id } } ?: presets.firstOrNull()?.id ?: ""
+        prefs.getString("presetID", null)?.takeIf { id -> allPresets.any { it.id == id } } ?: presets.firstOrNull()?.id ?: ""
     )
         private set
     var dither by mutableStateOf(prefs.getBoolean("dither", true))
@@ -138,7 +148,23 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     private var generation = 0
     private var player: MediaPlayer? = null
 
-    val preset: Preset? get() = presets.firstOrNull { it.id == presetId }
+    val preset: Preset? get() = allPresets.firstOrNull { it.id == presetId }
+
+    /** Saves a preset the user made and selects it. The same format twice is one preset. */
+    fun addUserPreset(p: Preset) {
+        if (allPresets.none { it.id == p.id }) {
+            userPresets = userPresets + p
+            prefs.edit().putString("userPresets", Presets.encode(userPresets)).apply()
+        }
+        choosePreset(p.id)
+    }
+
+    /** Deletes one of the user's presets. If it was selected, the first built-in one is. */
+    fun removeUserPreset(id: String) {
+        userPresets = userPresets.filterNot { it.id == id }
+        prefs.edit().putString("userPresets", Presets.encode(userPresets)).apply()
+        if (presetId == id) presets.firstOrNull()?.let { choosePreset(it.id) }
+    }
 
     // ---- Navigation
 
@@ -292,6 +318,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             proUnlocked && f == ProFeature.SLICES -> push(Screen.SLICES)
             proUnlocked && f == ProFeature.CHAIN -> push(Screen.CHAIN)
             proUnlocked && f == ProFeature.BATCH -> push(Screen.BATCH)
+            proUnlocked && f == ProFeature.CUSTOM_PRESET -> push(Screen.CUSTOM_PRESET)
             else -> pro = f
         }
     }
@@ -304,6 +331,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         ProFeature.SLICES -> sliceCount != null
         ProFeature.CHAIN -> chainFiles.isNotEmpty()
         ProFeature.BATCH -> batch.items.isNotEmpty()
+        ProFeature.CUSTOM_PRESET -> userPresets.isNotEmpty()
         else -> false
     }
 

@@ -37,6 +37,22 @@ class PresetsTest {
     }
 
     @Test
+    fun ownPresets() {
+        val p = Presets.custom(44100, 16, Preset.Channels.LEFT, OutputFormat.AIFF)
+        assertEquals("own-44100-16-left-aiff", p.id)
+        assertEquals("44.1 kHz · 16-bit · left only · AIFF", p.name)
+        assertEquals(MonoMode.LEFT, p.settings(true).mono)
+        assertEquals("46.875 kHz · 24-bit · right only", Presets.custom(46875, 24, Preset.Channels.RIGHT, OutputFormat.WAV).name)
+        assertEquals(MonoMode.SUM, Presets.custom(8000, 16, Preset.Channels.MONO, OutputFormat.WAV).settings(false).mono)
+        val list = listOf(p, Presets.custom(96000, 24, Preset.Channels.STEREO, OutputFormat.WAV))
+        assertEquals(list, Presets.parse(Presets.encode(list)))
+        assertEquals(8000, Presets.customRates.first())
+        assertTrue(46875 in Presets.customRates)
+        assertEquals("LEFT", Describe.shortChannels(Preset.Channels.LEFT))
+        assertEquals("RIGHT CHANNEL ONLY", Describe.channelsLine(Preset.Channels.RIGHT))
+    }
+
+    @Test
     fun screenText() {
         assertEquals("48 kHz", Describe.rate(48000))
         assertEquals("44.1 kHz", Describe.rate(44100))

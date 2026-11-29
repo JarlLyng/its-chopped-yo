@@ -26,6 +26,21 @@ final class PresetsTests: XCTestCase {
         XCTAssertThrowsError(try Presets.parse(Data(bits.utf8)))
     }
 
+    func testOwnPresets() throws {
+        let p = Presets.custom(sampleRate: 44100, bits: 16, channels: .left, format: .aiff)
+        XCTAssertEqual(p.id, "own-44100-16-left-aiff")
+        XCTAssertEqual(p.name, "44.1 kHz · 16-bit · left only · AIFF")
+        XCTAssertEqual(p.settings(dither: true).mono, .left)
+        XCTAssertEqual(Presets.custom(sampleRate: 46875, bits: 24, channels: .right, format: .wav).name, "46.875 kHz · 24-bit · right only")
+        XCTAssertEqual(Presets.custom(sampleRate: 8000, bits: 16, channels: .mono, format: .wav).settings(dither: false).mono, .sum)
+        let list = [p, Presets.custom(sampleRate: 96000, bits: 24, channels: .stereo, format: .wav)]
+        XCTAssertEqual(try Presets.parse(Presets.encode(list)), list)
+        XCTAssertEqual(Presets.customRates.first, 8000)
+        XCTAssertTrue(Presets.customRates.contains(46875))
+        XCTAssertEqual(Describe.shortChannels(Preset.Channels.left), "LEFT")
+        XCTAssertEqual(Describe.channelsLine(.right), "RIGHT CHANNEL ONLY")
+    }
+
     func testScreenText() {
         XCTAssertEqual(Describe.rate(48000), "48 kHz")
         XCTAssertEqual(Describe.rate(44100), "44.1 kHz")

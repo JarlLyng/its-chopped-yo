@@ -291,6 +291,6 @@ struct BatchView: View {
             return batch.skipped.isEmpty ? folder : "\(folder) · \(batch.skipped.count) SKIPPED"
         }
         guard let p = model.preset else { return " " }
-        return "OUT \(Describe.shortRate(p.sampleRate)) · \(p.bits)B · \(p.channels == .mono ? "MONO" : "ST") · \(p.format == .aiff ? "AIFF" : "WAV")"
+        return "OUT \(Describe.shortRate(p.sampleRate)) · \(p.bits)B · \(Describe.shortChannels(p.channels)) · \(p.format == .aiff ? "AIFF" : "WAV")"
     }
 }

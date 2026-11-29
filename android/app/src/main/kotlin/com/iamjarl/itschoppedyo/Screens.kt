@@ -87,6 +87,7 @@ import com.iamjarl.itschoppedyo.core.Edit
 import com.iamjarl.itschoppedyo.core.FadeCurve
 import com.iamjarl.itschoppedyo.core.OutputFormat
 import com.iamjarl.itschoppedyo.core.Preset
+import com.iamjarl.itschoppedyo.core.Presets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,6 +168,7 @@ fun AppScreens(model: AppModel) {
         Screen.EDIT -> EditScreen(model)
         Screen.SLICES -> SliceScreen(model)
         Screen.CHAIN -> ChainScreen(model, doChainImport)
+        Screen.CUSTOM_PRESET -> CustomPresetScreen(model)
         Screen.BATCH -> BatchScreen(model) { model.importTarget = AppModel.ImportTarget.BATCH_FILES; importer.launch(importTypes) }
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
@@ -556,7 +558,7 @@ private fun PresetKey(model: AppModel, preset: Preset, modifier: Modifier) {
                 Text(Describe.shortRate(preset.sampleRate), style = mono(Size.base, 0.02f))
                 // Shrinks a little on narrow phones instead of losing a word, like iOS's minimumScaleFactor.
                 BasicText(
-                    "${preset.bits} · ${if (preset.channels == Preset.Channels.MONO) "MONO" else "ST"}",
+                    "${preset.bits} · ${Describe.shortChannels(preset.channels)}",
                     style = mono(Size.xs, 0.02f).copy(color = DesignTokens.Palette.Text.tertiary),
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(minFontSize = Size.xs * 0.8f, maxFontSize = Size.xs),
@@ -636,7 +638,7 @@ private fun PresetScreen(model: AppModel) {
                 Text("SELECTED", style = mono(Size.xs), color = Panel.displayText3)
                 Text(p.name, style = mono(Size.lg, 0.02f), color = Panel.displayText)
                 Text(
-                    "${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"} · ${if (p.channels == Preset.Channels.MONO) "LEFT + RIGHT SUMMED" else "CHANNELS AS THEY ARE"}",
+                    "${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"} · ${Describe.channelsLine(p.channels)}",
                     style = mono(Size.sm), color = Panel.displayText2,
                 )
             }
@@ -663,16 +665,33 @@ private fun PresetScreen(model: AppModel) {
         )
 
         SilkLabel("YOURS")
+        model.userPresets.forEach { p ->
+            val on = p.id == model.presetId
+            Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Key(Modifier.weight(1f), selected = on, onClick = { model.choosePreset(p.id) }) {
+                    Row(
+                        Modifier.padding(horizontal = DesignTokens.Spacing.lg).heightIn(min = 60.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md + 2.dp),
+                    ) {
+                        Led(on)
+                        Text(p.name, style = mono(Size.sm, 0.02f), maxLines = 2, modifier = Modifier.weight(1f))
+                    }
+                }
+                Key(Modifier.width(52.dp).height(60.dp).semantics { contentDescription = "Delete ${p.name}" }, onClick = { model.removeUserPreset(p.id) }) {
+                    Text("✕", style = ui(Size.base), modifier = Modifier.align(Alignment.Center))
+                }
+            }
+        }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).dashedBorder(Panel.keyBorder, DesignTokens.Radius.md)
                 .clip(RoundedCornerShape(DesignTokens.Radius.md))
-                .clickable(role = Role.Button) { model.pro = ProFeature.CUSTOM_PRESET }
+                .clickable(role = Role.Button) { model.openTool(ProFeature.CUSTOM_PRESET) }
                 .padding(horizontal = DesignTokens.Spacing.lg)
-                .semantics { contentDescription = "Your own presets, part of Pro" },
+                .semantics { contentDescription = "Make your own preset, part of Pro" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md + 2.dp),
         ) {
             Text("+", style = ui(Size.lg), color = DesignTokens.Palette.Text.secondary)
-            Text("Your own presets", style = ui(Size.base), color = DesignTokens.Palette.Text.secondary, modifier = Modifier.weight(1f))
+            Text("Make your own preset", style = ui(Size.base), color = DesignTokens.Palette.Text.secondary, modifier = Modifier.weight(1f))
             ProTag()
         }
     }
@@ -1438,7 +1457,7 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
                 batch.current ?: batch.resultFolder?.takeIf { batch.finished }?.let { f ->
                     if (batch.skipped.isEmpty()) f else "$f · ${batch.skipped.size} SKIPPED"
                 } ?: preset?.let { p ->
-                    "OUT ${Describe.shortRate(p.sampleRate)} · ${p.bits}B · ${if (p.channels == Preset.Channels.MONO) "MONO" else "ST"} · ${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"}"
+                    "OUT ${Describe.shortRate(p.sampleRate)} · ${p.bits}B · ${Describe.shortChannels(p.channels)} · ${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"}"
                 } ?: " ",
                 style = mono(Size.xs), color = Panel.displayText2, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -1495,5 +1514,98 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
             "Convert asks for a folder to save into. A new folder, \"${Edit.batchFolderName(batch.sourceName)}\", is made there with the same subfolders.",
             style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
         )
+    }
+}
+
+// ---- Your own preset (Pro)
+
+/**
+ * Pro: the user's own preset. Any of [Presets.customRates], 16 or 24 bit, mono (L+R), left only,
+ * right only or stereo, WAV or AIFF. Named by its format like the built-in ones, saved on this phone
+ * and selected. Reached from "Make your own preset" in the preset list (only in debug builds until
+ * purchases exist). The same screen and words as CustomPresetView on iOS.
+ */
+@Composable
+private fun CustomPresetScreen(model: AppModel) {
+    var rate by remember { mutableStateOf(48000) }
+    var bits by remember { mutableStateOf(16) }
+    var channels by remember { mutableStateOf(Preset.Channels.MONO) }
+    var format by remember { mutableStateOf(OutputFormat.WAV) }
+    val preset = Presets.custom(rate, bits, channels, format)
+    val exists = model.allPresets.any { it.id == preset.id }
+
+    PanelScreen(bottom = {
+        Pad(Modifier.weight(1f).height(64.dp), onClick = { model.addUserPreset(preset); model.back() }) {
+            Text(
+                if (exists) "Use this preset" else "Save preset", style = ui(Size.lg, FontWeight.Bold),
+                color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }) {
+        PanelHeader("FORMAT", "Your own preset") { model.back() }
+
+        DisplayPanel {
+            Text(if (exists) "ALREADY SAVED" else "NEW PRESET", style = mono(Size.xs), color = Panel.displayText)
+            Text(preset.name, style = mono(Size.lg, 0.02f), color = Panel.displayText)
+            Text(
+                "OUT ${Describe.shortRate(rate)} · ${bits}B · ${Describe.shortChannels(channels)} · ${if (format == OutputFormat.AIFF) "AIFF" else "WAV"}",
+                style = mono(Size.sm), color = Panel.displayText2,
+            )
+            Text(Describe.channelsLine(channels), style = mono(Size.sm), color = Panel.displayText3)
+        }
+
+        SilkLabel("SAMPLE RATE")
+        val rates = Presets.customRates
+        val i = rates.indexOf(rate).coerceAtLeast(0)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Key(Modifier.size(56.dp).semantics { contentDescription = "Lower sample rate" }, enabled = i > 0, onClick = { rate = rates[i - 1] }) {
+                Text("−", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center))
+            }
+            Text(Describe.rate(rate), style = mono(Size.lg), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Key(Modifier.size(56.dp).semantics { contentDescription = "Higher sample rate" }, enabled = i < rates.lastIndex, onClick = { rate = rates[i + 1] }) {
+                Text("+", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center))
+            }
+        }
+
+        SilkLabel("BITS")
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Choice("16", bits == 16, Modifier.weight(1f)) { bits = 16 }
+            Choice("24", bits == 24, Modifier.weight(1f)) { bits = 24 }
+        }
+
+        SilkLabel("CHANNELS")
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Choice("MONO", channels == Preset.Channels.MONO, Modifier.weight(1f)) { channels = Preset.Channels.MONO }
+            Choice("LEFT", channels == Preset.Channels.LEFT, Modifier.weight(1f)) { channels = Preset.Channels.LEFT }
+            Choice("RIGHT", channels == Preset.Channels.RIGHT, Modifier.weight(1f)) { channels = Preset.Channels.RIGHT }
+            Choice("ST", channels == Preset.Channels.STEREO, Modifier.weight(1f)) { channels = Preset.Channels.STEREO }
+        }
+        Text(
+            "Mono adds left and right together. Left or right keeps one channel. Stereo keeps the file's channels as they are.",
+            style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        )
+
+        SilkLabel("FILE")
+        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+            Choice("WAV", format == OutputFormat.WAV, Modifier.weight(1f)) { format = OutputFormat.WAV }
+            Choice("AIFF", format == OutputFormat.AIFF, Modifier.weight(1f)) { format = OutputFormat.AIFF }
+        }
+    }
+}
+
+/** One choice among a few: an LED and a short label on a key. */
+@Composable
+private fun Choice(title: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Key(modifier.heightIn(min = 52.dp), selected = on, onClick = onClick) {
+        Row(
+            Modifier.padding(horizontal = DesignTokens.Spacing.md).heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+        ) {
+            Led(on, 8.dp)
+            BasicText(
+                title, maxLines = 1, style = mono(Size.sm, 0.06f).copy(color = DesignTokens.Palette.Text.primary),
+                autoSize = TextAutoSize.StepBased(minFontSize = Size.sm * 0.75f, maxFontSize = Size.sm),
+            )
+        }
     }
 }
