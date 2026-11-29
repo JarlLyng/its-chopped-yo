@@ -3,6 +3,9 @@
      and Share hands a file to another app through the FileProvider below. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Asked the first time Record is tapped (Pro). The recording stays on this phone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:allowBackup="false"
         android:label="It's chopped, yo!"

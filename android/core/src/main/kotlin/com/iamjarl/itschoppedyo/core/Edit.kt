@@ -109,6 +109,18 @@ data class Edit(
         /** The folder a batch writes into: "drums chopped", or "chopped" when the files came one by one. */
         fun batchFolderName(source: String?): String = if (source.isNullOrEmpty()) "chopped" else "$source chopped"
 
+        /** The longest recording, in seconds. The app keeps a whole file in memory, as with an import. */
+        const val maxRecordingSeconds = 120
+
+        /**
+         * A recording's name from the local time it started: "rec_20261129_0135". No spaces, so
+         * samplers that are strict about names take it.
+         */
+        fun recordingName(year: Int, month: Int, day: Int, hour: Int, minute: Int): String {
+            fun two(n: Int) = if (n < 10) "0$n" else "$n"
+            return "rec_$year${two(month)}${two(day)}_${two(hour)}${two(minute)}"
+        }
+
         /** "OFF", "10 MS", "1 S", "2 S". */
         fun msLabel(ms: Int): String {
             if (ms == 0) return "OFF"

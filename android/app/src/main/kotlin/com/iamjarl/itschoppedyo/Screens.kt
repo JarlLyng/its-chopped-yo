@@ -169,6 +169,7 @@ fun AppScreens(model: AppModel) {
         Screen.SLICES -> SliceScreen(model)
         Screen.CHAIN -> ChainScreen(model, doChainImport)
         Screen.CUSTOM_PRESET -> CustomPresetScreen(model)
+        Screen.RECORD -> RecordScreen(model)
         Screen.BATCH -> BatchScreen(model) { model.importTarget = AppModel.ImportTarget.BATCH_FILES; importer.launch(importTypes) }
         Screen.PRESETS -> PresetScreen(model)
         Screen.SAVED -> SavedScreen(model, doImport)
@@ -1607,5 +1608,77 @@ private fun Choice(title: String, on: Boolean, modifier: Modifier, onClick: () -
                 autoSize = TextAutoSize.StepBased(minFontSize = Size.sm * 0.75f, maxFontSize = Size.sm),
             )
         }
+    }
+}
+
+// ---- Record (Pro)
+
+/**
+ * The record screen. Reached from the REC key on the start screen (only in debug builds until
+ * purchases exist). Microphone access is asked for the first time Record is tapped. The same screen
+ * and words as RecordView on iOS.
+ */
+@Composable
+private fun RecordScreen(model: AppModel) {
+    val context = LocalContext.current
+    val rec = model.recorder
+    var denied by remember { mutableStateOf(false) }
+    val start = { rec.start { file -> model.openRecording(file) } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (granted) start()
+    }
+    fun clock(s: Int) = "${s / 60}:${if (s % 60 < 10) "0" else ""}${s % 60}"
+
+    PanelScreen(bottom = {
+        Pad(Modifier.weight(1f).height(64.dp), onClick = {
+            when {
+                rec.recording -> rec.stop()
+                context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED -> start()
+                else -> ask.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+        }) {
+            Text(
+                if (rec.recording) "■  Stop" else "●  Record", style = ui(Size.lg, FontWeight.Bold),
+                color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }) {
+        PanelHeader("RECORD", "Record") { rec.stop(); model.back() }
+
+        DisplayPanel {
+            Row(Modifier.fillMaxWidth()) {
+                Text(if (rec.recording) "● REC" else "READY", style = mono(Size.xs), color = Panel.displayText)
+                Spacer(Modifier.weight(1f))
+                rec.inputName?.let { Text("IN ${it.uppercase()}", style = mono(Size.xs), color = Panel.displayText3, maxLines = 1) }
+            }
+            Spacer(Modifier.height(DesignTokens.Spacing.md))
+            Text(
+                "${clock(rec.elapsedSeconds.toInt())} / ${clock(Edit.maxRecordingSeconds)}",
+                style = mono(Size.xl), color = Panel.displayText,
+            )
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Panel.displayDim)) {
+                Box(Modifier.fillMaxWidth(rec.level).height(8.dp).background(Panel.displayText))
+            }
+            Text("LEVEL", style = mono(Size.xs), color = Panel.displayText2)
+        }
+
+        if (denied) {
+            Text("Microphone access is off for this app. Turn it on in Settings to record.", style = ui(Size.sm), color = DesignTokens.Palette.State.error)
+            Key(Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+                )
+            }) {
+                Text("Open Settings", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        rec.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
+
+        Text(
+            "Records sound from the microphone so you can turn it into a sample. The recording stays on this phone. When you stop, it opens like any other file.",
+            style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        )
     }
 }

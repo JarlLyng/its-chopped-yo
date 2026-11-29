@@ -101,6 +101,12 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(Edit.batchFolderName(nil), "chopped")
     }
 
+    func testRecordingName() {
+        XCTAssertEqual(Edit.recordingName(year: 2026, month: 11, day: 29, hour: 1, minute: 5), "rec_20261129_0105")
+        XCTAssertEqual(Edit.recordingName(year: 2027, month: 4, day: 3, hour: 23, minute: 59), "rec_20270403_2359")
+        XCTAssertEqual(Edit.maxRecordingSeconds, 120)
+    }
+
     func testLabels() {
         XCTAssertEqual(Edit.fadeSteps.map(Edit.msLabel),
                        ["OFF", "5 MS", "10 MS", "20 MS", "50 MS", "100 MS", "200 MS", "500 MS", "1 S", "2 S"])

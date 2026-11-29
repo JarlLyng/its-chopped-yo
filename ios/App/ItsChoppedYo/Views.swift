@@ -23,6 +23,7 @@ struct RootView: View {
                     case .chain: ChainView(importing: $importing)
                     case .batch: BatchView(importing: $importing)
                     case .customPreset: CustomPresetView()
+                    case .record: RecordView()
                     case .presets: PresetListView()
                     case .saved: SavedView(importing: $importing)
                     case .settings: SettingsView()

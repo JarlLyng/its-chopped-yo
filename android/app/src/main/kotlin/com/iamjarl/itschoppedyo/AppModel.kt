@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Where the back stack can go. */
-enum class Screen { START, FILE, EDIT, SLICES, CHAIN, BATCH, PRESETS, CUSTOM_PRESET, SAVED, SETTINGS, SELF_TEST }
+enum class Screen { START, FILE, EDIT, SLICES, CHAIN, BATCH, RECORD, PRESETS, CUSTOM_PRESET, SAVED, SETTINGS, SELF_TEST }
 
 /**
  * Everything Pro adds. The free app is one file, a built-in preset, then save or share
@@ -119,6 +119,14 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     /** Where the system's file picker sends what the user picks. */
     enum class ImportTarget { FILE, CHAIN, BATCH_FILES }
     var importTarget = ImportTarget.FILE
+
+    /** Pro: the recorder. */
+    val recorder = Recorder(context, scope)
+
+    /** Opens a finished recording on the file screen, like any other file. */
+    fun openRecording(file: File) {
+        scope.launch { load(android.net.Uri.fromFile(file)) }
+    }
 
     /** Pro: batch, its files and its run. */
     val batch = BatchModel(context, scope) { name, e -> readError(name, e) }
@@ -319,6 +327,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
             proUnlocked && f == ProFeature.CHAIN -> push(Screen.CHAIN)
             proUnlocked && f == ProFeature.BATCH -> push(Screen.BATCH)
             proUnlocked && f == ProFeature.CUSTOM_PRESET -> push(Screen.CUSTOM_PRESET)
+            proUnlocked && f == ProFeature.RECORD -> push(Screen.RECORD)
             else -> pro = f
         }
     }

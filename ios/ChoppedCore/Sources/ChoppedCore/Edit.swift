@@ -109,6 +109,16 @@ public struct Edit: Equatable {
         return "\(source) chopped"
     }
 
+    /// The longest recording, in seconds. The app keeps a whole file in memory, as with an import.
+    public static let maxRecordingSeconds = 120
+
+    /// A recording's name from the local time it started: "rec_20261129_0135". No spaces, so samplers
+    /// that are strict about names take it.
+    public static func recordingName(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> String {
+        func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+        return "rec_\(year)\(two(month))\(two(day))_\(two(hour))\(two(minute))"
+    }
+
     /// "OFF", "10 MS", "1 S", "2 S".
     public static func msLabel(_ ms: Int) -> String {
         if ms == 0 { return "OFF" }
