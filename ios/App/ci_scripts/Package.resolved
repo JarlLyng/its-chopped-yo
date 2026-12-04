@@ -1,0 +1,23 @@
+{
+  "pins" : [
+    {
+      "identity" : "iamjarl-design",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/JarlLyng/iamjarl-design",
+      "state" : {
+        "revision" : "ceb8fba54ec3dd91afac5ac4752b6d844f5ad2e0",
+        "version" : "1.38.0"
+      }
+    },
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa",
+      "state" : {
+        "revision" : "4e1e4ba9ce329f91ad6bfb63bab6da576a3f348c",
+        "version" : "9.32.0"
+      }
+    }
+  ],
+  "version" : 2
+}

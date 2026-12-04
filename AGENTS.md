@@ -150,7 +150,15 @@ as in `specs/audio-processing.md` (v0.3):
 - libsamplerate is always compiled with the flags in `third_party/libsamplerate/README.md`
   (`-ffp-contract=off`, never `-ffast-math`), in all four builds.
 - The iOS app: `cd ios/App && xcodegen generate` (XcodeGen 2.46.0; the `.xcodeproj` is
-  generated, not committed), then build in Xcode. No development team is set on purpose.
+  generated, not committed), then build in Xcode. The team (`DEVELOPMENT_TEAM`, IAMJARL's, as in
+  Walkful) and automatic signing are set in `project.yml`, since Xcode Cloud needs them.
+- Test builds of iOS go through Xcode Cloud (the hub's `ItsChoppedYo/test-builds.md`): the workflow
+  starts on the `release` branch, archives the shared scheme `ItsChoppedYo` and sends it to TestFlight
+  internal testing. `ios/App/ci_scripts/ci_post_clone.sh` generates the project, puts
+  `ci_scripts/Package.resolved` in it (Xcode Cloud does not resolve packages itself; make it again
+  after a package change, as the script says) and writes the DSN from the workflow's `SENTRY_DSN`
+  secret. `ci_pre_xcodebuild.sh` stops an archive without a whole DSN. The workflow and its secret
+  are the owner's, in Xcode; nothing runs before the owner sets them up.
 - **One emulator per app** (the hub's `PROJECT_STANDARDS.md` §1): this repo's AVD is
   `ItsChoppedYo_Pixel` on port 5600 (`emulator -avd ItsChoppedYo_Pixel -port 5600`). Send every adb
   command with `-s emulator-5600`, and check `adb -s emulator-5600 emu avd name` first.
@@ -193,8 +201,9 @@ as in `specs/audio-processing.md` (v0.3):
   nothing (checked on the simulator and the Galaxy: no Sentry files in the app's data). Recheck the
   anonymity at every SDK upgrade.
   - Where the DSN goes, never in this repo: iOS reads the `SENTRY_DSN` build setting into the
-    Info.plist key `SentryDSN` (on the `xcodebuild` command line, or a local xcconfig with `//`
-    written as `/$()/`); Android reads the Gradle property `sentryDsn` into `BuildConfig.SENTRY_DSN`
+    Info.plist key `SentryDSN`. The setting comes from `ios/App/Config/Sentry.xcconfig`, empty, which
+    includes the git-ignored `Config/Sentry.local.xcconfig` (one line, `SENTRY_DSN = https:$(SLASH)$(SLASH)...`,
+    since an xcconfig reads `//` as a comment); Xcode Cloud writes that file from its secret. Android reads the Gradle property `sentryDsn` into `BuildConfig.SENTRY_DSN`
     (`-PsentryDsn=...` or `~/.gradle/gradle.properties`). A DSN that does not start with `https://`
     or has no `@` counts as none. Before a tester or store upload, check the built app has a whole
     DSN: `/usr/libexec/PlistBuddy -c "Print :SentryDSN" <app>/Info.plist` on iOS, and
