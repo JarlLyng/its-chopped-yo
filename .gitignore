@@ -44,3 +44,6 @@ GEMINI.md
 
 # The host build of libsamplerate for the Python reference
 tools/build/
+
+# The Sentry DSN for local iOS builds (ios/App/Config/Sentry.xcconfig includes it)
+ios/App/Config/Sentry.local.xcconfig
