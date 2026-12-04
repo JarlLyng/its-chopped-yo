@@ -74,5 +74,5 @@ jobs:
           java-version: '17'
       - name: Tests on the JVM (every case in testdata/cases.json)
         run: ./gradlew :core:testDebugUnitTest --console=plain
-      - name: NDK build of the Android library, and the Android app
-        run: ./gradlew :core:assembleDebug :app:assembleDebug --console=plain
+      - name: NDK build of the Android library, and the Android app (debug, and release with lint)
+        run: ./gradlew :core:assembleDebug :app:assembleDebug :app:assembleRelease --console=plain

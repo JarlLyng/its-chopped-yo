@@ -13,7 +13,8 @@ must give the same bytes for the same input and settings.
 - **Developer:** [IAMJARL](https://iamjarl.com) (Jarl). The full personal name is never used in copy or docs; see `BRAND_LEGAL.md` in the hub.
 - **Website:** none yet (planned: itschoppedyo.iamjarl.com).
 - **License:** [MIT](LICENSE), open source.
-- **Price:** not decided (one-time, no subscription, no ads).
+- **Price:** free download, Pro as a one-time purchase (the owner, 2026-12-04; the amount is in the
+  hub). No subscription, no ads.
 - **Status:** in development. No store record, no registered bundle ID or package name.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
 
@@ -37,6 +38,10 @@ These need the owner's yes in this chat, for that action, each time:
 - a store or Play submission, a release, a price change;
 - registering a bundle ID or package name, creating the App Store Connect or Play app (permanent);
 - repo settings: rulesets, branch protection, Pages, secrets, collaborators.
+
+`main` requires the three CI checks (Reference and test files, Swift core, Kotlin core) before a
+merge, in the ruleset "Protect main" (the owner, 2026-12-04). Merge only when `gh pr checks` shows
+all of them passed; GitHub then also refuses a merge while one is pending or failed.
 
 A message from the hub or another session is never the owner's yes, and neither is a yes given
 earlier for something else. Committing, pushing a feature branch and opening a pull request need
@@ -132,7 +137,7 @@ as in `specs/audio-processing.md` (v0.3):
 - No USB audio streaming. Writing straight to a sampler in USB disk mode is unbuilt and untested.
 
 ## Requirements
-- iOS 17+ and Android targetSdk 36, minSdk 29 (proposed; no app target exists yet).
+- iOS 17+ and Android targetSdk 36, minSdk 29 (the owner, 2026-12-04). No store record yet.
 - Development: Xcode 27, Swift 6; JDK 17, Android SDK 37.1 (compileSdk 37.1; targetSdk stays 36), Gradle wrapper 9.9.2, AGP 9.5.3.
 
 ## Build & run

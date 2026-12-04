@@ -73,6 +73,10 @@ val copyPresetsAsset = tasks.register<Sync>("copyPresetsAsset") {
     into(layout.buildDirectory.dir("generated/presets-assets"))
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+// Every task that reads the assets: merging them, and lint (the release build runs lintVital, which
+// reads the asset folders too and fails without the dependency).
+tasks.matching {
+    (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true)
+}.configureEach {
     dependsOn(copyTestdataAssets, copyPresetsAsset)
 }
