@@ -54,7 +54,7 @@ enum Telemetry {
         #elseif DEBUG
         return "debug"
         #else
-        return Distribution.isTestBuild ? "testflight" : "production"
+        return Distribution.receiptSaysTest ? "testflight" : "production"
         #endif
     }
 

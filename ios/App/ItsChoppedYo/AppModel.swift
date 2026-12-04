@@ -142,10 +142,12 @@ final class AppModel {
 
     /// Pro tools open their screens in debug and TestFlight builds, so testers can try them before
     /// purchases exist (the owner, 2026-12-04). App Store builds show the Pro sheet for all of them.
+    /// In a release build it starts from the receipt's file name and is settled by StoreKit just after
+    /// launch (`Distribution.isTestBuild()`).
     #if DEBUG
-    static let proUnlocked = true
+    let proUnlocked = true
     #else
-    static let proUnlocked = Distribution.isTestBuild
+    private(set) var proUnlocked = Distribution.receiptSaysTest
     #endif
 
     private var generation = 0
@@ -162,6 +164,12 @@ final class AppModel {
         presetID = (builtIn + own).first { $0.id == stored }?.id ?? builtIn.first?.id ?? ""
         dither = UserDefaults.standard.object(forKey: "dither") as? Bool ?? true
         playerDelegate.onFinish = { [weak self] in Task { @MainActor in self?.playing = false } }
+        #if !DEBUG
+        Task { @MainActor [weak self] in
+            let test = await Distribution.isTestBuild()
+            self?.proUnlocked = test
+        }
+        #endif
     }
 
     var preset: Preset? { allPresets.first { $0.id == presetID } }
@@ -305,17 +313,17 @@ final class AppModel {
 
     /// A Pro key was tapped: its screen in debug builds where it has one, otherwise the Pro sheet.
     func openTool(_ f: ProFeature) {
-        if Self.proUnlocked, [.trim, .fade, .normalize].contains(f) {
+        if proUnlocked, [.trim, .fade, .normalize].contains(f) {
             path.append(.edit)
-        } else if Self.proUnlocked, f == .slices {
+        } else if proUnlocked, f == .slices {
             path.append(.slices)
-        } else if Self.proUnlocked, f == .chain {
+        } else if proUnlocked, f == .chain {
             path.append(.chain)
-        } else if Self.proUnlocked, f == .batch {
+        } else if proUnlocked, f == .batch {
             path.append(.batch)
-        } else if Self.proUnlocked, f == .customPreset {
+        } else if proUnlocked, f == .customPreset {
             path.append(.customPreset)
-        } else if Self.proUnlocked, f == .record {
+        } else if proUnlocked, f == .record {
             path.append(.record)
         } else {
             pro = f
