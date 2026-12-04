@@ -102,7 +102,7 @@ preset, and the user's presets are kept on the phone in the same JSON as presets
 Record (`RecordView.swift` with `Recorder`, `Record.kt` with `RecordScreen`), records from the input
 the system uses into a 24-bit WAV, at most `Edit.maxRecordingSeconds`, and opens it on the file
 screen like any other file. Until purchases exist, all six open in debug builds and, on iOS, in TestFlight builds
-(`proUnlocked`, `Distribution.isTestBuild`: a sandbox receipt; the owner, 2026-12-04); App Store
+(`proUnlocked`, `Distribution.isTestBuild()`: StoreKit's app transaction is from the sandbox or Xcode; the owner, 2026-12-04); App Store
 builds and Android release builds still show the Pro sheet. **Hard rule: `isTestBuild` must not
 unlock Pro in any build sent to App Review.** Review runs in the sandbox, so the check is true there
 too and reviewers could not try the purchase (Apple's App Review help, "Configure In-App Purchases
