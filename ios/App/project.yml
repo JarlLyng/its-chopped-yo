@@ -2,9 +2,10 @@
 #
 #     cd ios/App && xcodegen generate
 #
-# The .xcodeproj is generated, not committed. No development team is set: simulator builds need no
-# signing, and nothing is registered with Apple until the owner says so (the bundle ID is the
-# proposed final one, com.iamjarl.itschoppedyo, and becomes permanent only once registered).
+# The .xcodeproj is generated, not committed. The team is IAMJARL's, as in Walkful, with automatic
+# signing (Xcode Cloud needs both); set here, since a choice made in Xcode is lost at the next
+# generate. Nothing is registered with Apple until the owner says so (the bundle ID,
+# com.iamjarl.itschoppedyo, becomes permanent only once registered).
 name: ItsChoppedYo
 options:
   bundleIdPrefix: com.iamjarl
@@ -17,6 +18,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: KDWZ3WNLDK
     CODE_SIGN_STYLE: Automatic
 packages:
   ChoppedCore:
@@ -67,6 +69,9 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: "© 2026 IAMJARL"
+        # Only exempt encryption: HTTPS through the system (Sentry's crash reports) and CryptoKit's
+        # SHA-256 in the self-test, which is hashing. Saves the compliance question on every build.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         # The Sentry DSN from the SENTRY_DSN build setting (Config/Sentry.xcconfig), empty unless a
         # tester build sets it. Empty means Sentry never starts.
