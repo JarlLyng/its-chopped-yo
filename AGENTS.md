@@ -103,7 +103,10 @@ Record (`RecordView.swift` with `Recorder`, `Record.kt` with `RecordScreen`), re
 the system uses into a 24-bit WAV, at most `Edit.maxRecordingSeconds`, and opens it on the file
 screen like any other file. Until purchases exist, all six open in debug builds and, on iOS, in TestFlight builds
 (`proUnlocked`, `Distribution.isTestBuild`: a sandbox receipt; the owner, 2026-12-04); App Store
-builds and Android release builds still show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
+builds and Android release builds still show the Pro sheet. **Hard rule: `isTestBuild` must not
+unlock Pro in any build sent to App Review.** Review runs in the sandbox, so the check is true there
+too and reviewers could not try the purchase (Apple's App Review help, "Configure In-App Purchases
+for review"). It goes when purchases are built, before the first submission. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
