@@ -31,8 +31,7 @@ enum Telemetry {
         options.attachViewHierarchy = false
         options.beforeSend = { anonymize($0) }
         options.beforeBreadcrumb = { crumb in
-            if let m = crumb.message { crumb.message = Scrub.paths(m) }
-            if let data = crumb.data { crumb.data = scrubbed(data) }
+            scrub(crumb)
             return crumb
         }
         SentrySDK.start(options: options)
@@ -74,10 +73,7 @@ enum Telemetry {
         for exception in event.exceptions ?? [] {
             if let value = exception.value { exception.value = Scrub.paths(value) }
         }
-        for crumb in event.breadcrumbs ?? [] {
-            if let m = crumb.message { crumb.message = Scrub.paths(m) }
-            if let data = crumb.data { crumb.data = scrubbed(data) }
-        }
+        for crumb in event.breadcrumbs ?? [] { scrub(crumb) }
         let stacktraces = (event.threads ?? []).map(\.stacktrace) + (event.exceptions ?? []).map(\.stacktrace) + [event.stacktrace]
         for frame in stacktraces.compactMap({ $0 }).flatMap(\.frames) {
             if let package = frame.package { frame.package = redactContainerPaths(package) }
@@ -88,8 +84,13 @@ enum Telemetry {
         return event
     }
 
-    private static func scrubbed(_ data: [String: Any]) -> [String: Any] {
-        data.mapValues { ($0 as? String).map(Scrub.paths) ?? $0 }
+    /// No file names or paths in a breadcrumb's message or its string values. Each value is set by
+    /// key, since the SDK is making the `data` setter read-only.
+    private static func scrub(_ crumb: Breadcrumb) {
+        if let m = crumb.message { crumb.message = Scrub.paths(m) }
+        for (key, value) in crumb.data ?? [:] {
+            if let text = value as? String { crumb.setData(value: Scrub.paths(text), key: key) }
+        }
     }
 
     /// The UUID that replaces the container's own in every path.
