@@ -54,7 +54,7 @@ enum Telemetry {
         #elseif DEBUG
         return "debug"
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "production"
+        return Distribution.isTestBuild ? "testflight" : "production"
         #endif
     }
 
