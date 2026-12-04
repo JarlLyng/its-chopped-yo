@@ -101,8 +101,9 @@ AIFF; it is named and given an id by its format (`Presets.custom`), so the same 
 preset, and the user's presets are kept on the phone in the same JSON as presets.json. The sixth,
 Record (`RecordView.swift` with `Recorder`, `Record.kt` with `RecordScreen`), records from the input
 the system uses into a 24-bit WAV, at most `Edit.maxRecordingSeconds`, and opens it on the file
-screen like any other file. All six open only in debug builds (`proUnlocked`) until purchases exist;
-release builds still show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
+screen like any other file. Until purchases exist, all six open in debug builds and, on iOS, in TestFlight builds
+(`proUnlocked`, `Distribution.isTestBuild`: a sandbox receipt; the owner, 2026-12-04); App Store
+builds and Android release builds still show the Pro sheet. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
@@ -119,7 +120,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro yet: purchases are not wired. Every Pro tool has a screen in debug builds only. Own presets
+- No Pro yet: purchases are not wired. Every Pro tool has a screen in debug builds and iOS TestFlight builds only. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input

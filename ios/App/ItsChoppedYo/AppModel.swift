@@ -140,12 +140,12 @@ final class AppModel {
     private(set) var playingChain = false
     private var chainGeneration = 0
 
-    /// Pro tools that have a screen open in debug builds, so they can be tried before purchases
-    /// exist. Release builds show the Pro sheet for all of them.
+    /// Pro tools open their screens in debug and TestFlight builds, so testers can try them before
+    /// purchases exist (the owner, 2026-12-04). App Store builds show the Pro sheet for all of them.
     #if DEBUG
     static let proUnlocked = true
     #else
-    static let proUnlocked = false
+    static let proUnlocked = Distribution.isTestBuild
     #endif
 
     private var generation = 0

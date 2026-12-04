@@ -122,7 +122,7 @@ struct StartView: View {
 }
 
 /// A Pro tool as a key: the Pro tag, a tap opens the Pro sheet (or the tool's screen in a debug
-/// build), and the LED is lit while the tool is in use on the file.
+/// or TestFlight build), and the LED is lit while the tool is in use on the file.
 struct ProKey: View {
     @Environment(AppModel.self) private var model
     var feature: ProFeature
