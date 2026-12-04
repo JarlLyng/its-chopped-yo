@@ -151,7 +151,8 @@ as in `specs/audio-processing.md` (v0.3):
   (`-ffp-contract=off`, never `-ffast-math`), in all four builds.
 - The iOS app: `cd ios/App && xcodegen generate` (XcodeGen 2.46.0; the `.xcodeproj` is
   generated, not committed), then build in Xcode. The team (`DEVELOPMENT_TEAM`, IAMJARL's, as in
-  Walkful) and automatic signing are set in `project.yml`, since Xcode Cloud needs them.
+  Walkful) and automatic signing are set in `project.yml`, since Xcode Cloud needs them. The app icon
+  (`Assets.xcassets/AppIcon`, light, dark and tinted) is a placeholder until the owner has a real one.
 - Test builds of iOS go through Xcode Cloud (the hub's `ItsChoppedYo/test-builds.md`): the workflow
   starts on the `release` branch, archives the shared scheme `ItsChoppedYo` and sends it to TestFlight
   internal testing. `ios/App/ci_scripts/ci_post_clone.sh` generates the project, puts
