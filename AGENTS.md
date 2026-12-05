@@ -178,6 +178,11 @@ as in `specs/audio-processing.md` (v0.3):
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.
   A bundle for Play internal testing is built with `-PproTestUnlock=true` (and the DSN, see
   Conventions); CI builds release without it, so Pro stays locked there.
+- Signing for Play: `cd android && ./gradlew :app:bundleRelease`, signed with the owner's upload
+  key when `~/.gradle/gradle.properties` has `choppedUploadStoreFile`, `choppedUploadKeyAlias` and
+  `choppedUploadPassword` (a PKCS12 key store outside the repo; the password is the owner's, never
+  read, shown or written by a session). Without them release builds are unsigned, as in CI. Play
+  App Signing holds the app signing key. The Play app exists since 2026-12-05 (the owner).
 - Both apps' self-test and both test suites run the same case runner: `ios/ChoppedSpecRunner` and
   `android/core/src/sharedTest`.
 - A change to the spec changes `tools/reference.py` and the testdata in the same commit; both

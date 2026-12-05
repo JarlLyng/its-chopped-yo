@@ -1,6 +1,5 @@
 // It's chopped, yo! on Android: the app, with the self-test of the audio core in debug builds.
-// The application ID is the proposed final one; it becomes permanent only
-// with the first upload to Google Play, which waits for the owner.
+// The application ID is final: the Play app was made with it on 2026-12-05 (the owner).
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -32,6 +31,30 @@ android {
         // ~/.gradle/gradle.properties, never in this repo). Empty means Sentry never starts.
         val sentryDsn = providers.gradleProperty("sentryDsn").orElse("").get().trim()
         buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "").replace("\"", "")}\"")
+    }
+
+    // Signing for a bundle to Play, with the owner's upload key. The key file and its password are
+    // read from Gradle properties in ~/.gradle/gradle.properties on the owner's Mac, never from this
+    // repo. Without them (CI, and any other machine) release builds stay unsigned, as before.
+    val uploadStoreFile = providers.gradleProperty("choppedUploadStoreFile").orNull?.trim()
+    val uploadKeyAlias = providers.gradleProperty("choppedUploadKeyAlias").orNull?.trim()
+    val uploadPassword = providers.gradleProperty("choppedUploadPassword").orNull
+    val canSign = !uploadStoreFile.isNullOrEmpty() && !uploadKeyAlias.isNullOrEmpty() && !uploadPassword.isNullOrEmpty()
+    signingConfigs {
+        if (canSign) {
+            create("upload") {
+                storeFile = file(uploadStoreFile!!)
+                storePassword = uploadPassword
+                keyAlias = uploadKeyAlias
+                // A PKCS12 key store, as keytool makes by default, has one password for both.
+                keyPassword = uploadPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (canSign) signingConfig = signingConfigs.getByName("upload")
+        }
     }
 
     buildFeatures {
