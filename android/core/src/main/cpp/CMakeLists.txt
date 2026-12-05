@@ -18,6 +18,7 @@ target_compile_definitions(choppedcore PRIVATE
     HAVE_STDBOOL_H=1 PACKAGE="libsamplerate" VERSION="0.2.2"
     CPU_CLIPS_POSITIVE=0 CPU_CLIPS_NEGATIVE=0)
 target_compile_options(choppedcore PRIVATE -O2 -ffp-contract=off)
-# 16 KB pages, which Google Play asks of apps that target Android 15 and later.
-target_link_options(choppedcore PRIVATE "-Wl,-z,max-page-size=16384")
+# 16 KB pages, which Google Play asks of apps that target Android 15 and later. NDK r27 needs both
+# flags (r28 and later do this by default); a linker flag only, so the compiled code stays the same.
+target_link_options(choppedcore PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 target_link_libraries(choppedcore m)
