@@ -45,10 +45,10 @@ enum ProFeature: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .record: return "From the microphone or a USB audio interface."
+        case .record: return "From the microphone, into a 24-bit WAV."
         case .batch: return "A whole folder or many files in, one folder out, the same preset for all."
         case .chain: return "Several files joined in equal slots, for samplers that slice evenly."
-        case .customPreset: return "Any sample rate, bit depth, channels and WAV or AIFF, saved on this phone."
+        case .customPreset: return "Your own sample rate, bit depth, channels and WAV or AIFF, saved on this phone."
         case .trim: return "Cut the start and the end, snapped to a zero crossing."
         case .fade: return "Linear or equal power, in milliseconds."
         case .normalize: return "Set the peak to a fixed level."
@@ -107,6 +107,8 @@ final class AppModel {
     var note: String?
     var saved: String?        // the saved file's name
     var pro: ProFeature?
+    /// The Pro sheet opened from Settings, with no tool tapped.
+    var proFromSettings = false
     var playing = false
     /// Trim, fades and normalize on the current file. Cleared for every new file.
     private(set) var edit = Edit()

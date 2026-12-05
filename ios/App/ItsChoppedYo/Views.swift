@@ -40,6 +40,7 @@ struct RootView: View {
         }
         .onOpenURL { model.load($0) }
         .sheet(item: $model.pro) { ProSheet(feature: $0) }
+        .sheet(isPresented: $model.proFromSettings) { ProSheet(feature: nil) }
     }
 }
 
@@ -121,7 +122,7 @@ struct StartView: View {
     }
 }
 
-/// A Pro tool as a key: the Pro tag, a tap opens the Pro sheet (or the tool's screen in a debug
+/// A Pro tool as a key, always with the Pro tag: a tap opens the Pro sheet (or the tool's screen in a debug
 /// or TestFlight build), and the LED is lit while the tool is in use on the file.
 struct ProKey: View {
     @Environment(AppModel.self) private var model
@@ -137,7 +138,7 @@ struct ProKey: View {
                 HStack {
                     LED(on: model.isActive(feature), size: sub == nil ? 8 : 10)
                     Spacer()
-                    if sub != nil { ProTag() }
+                    ProTag()
                 }
                 Spacer(minLength: 0)
                 Text(feature.key).font(.mono(sub == nil ? .xs : .sm)).tracking(1)
@@ -236,7 +237,7 @@ struct FileView: View {
                 }
             }
 
-            SilkLabel(title: "EDIT") { ProTag() }
+            SilkLabel("EDIT")
             HStack(spacing: DesignTokens.Spacing.sm) {
                 ProKey(feature: .trim, height: 56)
                 ProKey(feature: .fade, height: 56)
@@ -506,15 +507,20 @@ struct SavedView: View {
 
 struct ProSheet: View {
     @Environment(\.dismiss) private var dismiss
-    var feature: ProFeature
+    /// The tool that was tapped, or nil when the sheet was opened from Settings.
+    var feature: ProFeature?
 
     var body: some View {
         PanelScreen {
             PanelHeader(label: "UNLOCK", title: "Pro", icon: "xmark", iconLabel: "Close") { dismiss() }
 
             DisplayPanel {
-                Text("YOU TAPPED").font(.mono(.xs)).foregroundStyle(Panel.displayText3)
-                Text(feature.key).font(.mono(.lg))
+                if let feature {
+                    Text("YOU TAPPED").font(.mono(.xs)).foregroundStyle(Panel.displayText3)
+                    Text(feature.key).font(.mono(.lg))
+                } else {
+                    Text("PRO").font(.mono(.lg))
+                }
                 Text("ONE-TIME PURCHASE · NO SUBSCRIPTION").foregroundStyle(Panel.displayText2)
             }
 
@@ -589,7 +595,7 @@ struct SettingsView: View {
 
             SilkLabel("PRO")
             Button {
-                model.pro = .batch
+                model.proFromSettings = true
             } label: {
                 HStack(spacing: DesignTokens.Spacing.md + 2) {
                     LED(on: false)
@@ -608,6 +614,10 @@ struct SettingsView: View {
                     Text("Privacy").font(.token(.base).weight(.semibold))
                     Text("Everything happens on this phone. No account, no ads, no tracking.")
                         .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.secondary)
+                    if Telemetry.dsn != nil {
+                        Text("If the app crashes, it sends an anonymous crash report so the bug can be fixed. Sample names and paths are left out.")
+                            .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.secondary)
+                    }
                 }
                 .padding(DesignTokens.Spacing.md + 2)
                 Rectangle().fill(Panel.rule).frame(height: 1)

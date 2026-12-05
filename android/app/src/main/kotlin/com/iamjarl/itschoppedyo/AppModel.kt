@@ -42,10 +42,10 @@ enum class ProFeature(val title: String, val key: String, val detail: String) {
     FADE("Fade in and out", "FADE", "Linear or equal power, in milliseconds."),
     NORMALIZE("Normalize", "NORM", "Set the peak to a fixed level."),
     SLICES("Slices", "SLICE", "Cut a file into 2 to 64 equal parts, saved as numbered files."),
-    RECORD("Record", "REC", "From the microphone or a USB audio interface."),
+    RECORD("Record", "REC", "From the microphone, into a 24-bit WAV."),
     BATCH("Batch a folder", "BATCH", "A whole folder or many files in, one folder out, the same preset for all."),
     CHAIN("Sample chains", "CHAIN", "Several files joined in equal slots, for samplers that slice evenly."),
-    CUSTOM_PRESET("Your own presets", "PRESETS", "Any sample rate, bit depth, channels and WAV or AIFF, saved on this phone."),
+    CUSTOM_PRESET("Your own presets", "PRESETS", "Your own sample rate, bit depth, channels and WAV or AIFF, saved on this phone."),
 }
 
 /** A file the user opened. [waveform] is the input's, for the trim display. */
@@ -97,6 +97,8 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     var note by mutableStateOf<String?>(null)
     var saved by mutableStateOf<String?>(null)
     var pro by mutableStateOf<ProFeature?>(null)
+    /** The Pro sheet opened from Settings, with no tool tapped. */
+    var proFromSettings by mutableStateOf(false)
     var playing by mutableStateOf(false)
     /** Trim, fades and normalize on the current file. Cleared for every new file. */
     var edit by mutableStateOf(Edit())
