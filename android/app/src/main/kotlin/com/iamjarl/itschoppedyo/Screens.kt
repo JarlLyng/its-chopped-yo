@@ -177,9 +177,10 @@ fun AppScreens(model: AppModel) {
         Screen.SELF_TEST -> SelfTestScreen(model)
     }
 
-    model.pro?.let { feature ->
+    if (model.pro != null || model.proFromSettings) {
+        val feature = model.pro
         ModalBottomSheet(
-            onDismissRequest = { model.pro = null },
+            onDismissRequest = { model.pro = null; model.proFromSettings = false },
             // Opens straight to full height, never half open (as skipPartiallyExpanded did).
             sheetState = rememberBottomSheetState(
                 initialValue = SheetValue.Hidden,
@@ -341,7 +342,7 @@ private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, sub
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Led(model.isActive(feature), if (sub == null) 8.dp else 10.dp)
                 Spacer(Modifier.weight(1f))
-                if (sub != null) ProTag()
+                ProTag()
             }
             Column {
                 Text(
@@ -537,7 +538,7 @@ private fun FileScreen(model: AppModel) {
             model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
         }
 
-        SilkLabel("EDIT") { ProTag() }
+        SilkLabel("EDIT")
         Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
             listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE, ProFeature.SLICES).forEach {
                 ProKey(model, it, Modifier.weight(1f).height(56.dp))
@@ -745,7 +746,7 @@ private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
 // ---- Pro
 
 @Composable
-private fun ProSheet(feature: ProFeature) {
+private fun ProSheet(feature: ProFeature?) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = DesignTokens.Spacing.xl, vertical = DesignTokens.Spacing.sm),
@@ -756,8 +757,12 @@ private fun ProSheet(feature: ProFeature) {
             Text("Pro", style = ui(Size.xl, FontWeight.Bold), color = DesignTokens.Palette.Text.primary)
         }
         DisplayPanel {
-            Text("YOU TAPPED", style = mono(Size.xs), color = Panel.displayText3)
-            Text(feature.key, style = mono(Size.lg), color = Panel.displayText)
+            if (feature != null) {
+                Text("YOU TAPPED", style = mono(Size.xs), color = Panel.displayText3)
+                Text(feature.key, style = mono(Size.lg), color = Panel.displayText)
+            } else {
+                Text("PRO", style = mono(Size.lg), color = Panel.displayText)
+            }
             Text("ONE-TIME PURCHASE · NO SUBSCRIPTION", style = mono(Size.sm), color = Panel.displayText2)
         }
         SilkLabel("PRO ADDS")
@@ -821,7 +826,7 @@ private fun SettingsScreen(model: AppModel) {
         }
 
         SilkLabel("PRO")
-        Key(Modifier.fillMaxWidth(), onClick = { model.pro = ProFeature.BATCH }) {
+        Key(Modifier.fillMaxWidth(), onClick = { model.proFromSettings = true }) {
             Row(
                 Modifier.padding(horizontal = DesignTokens.Spacing.lg).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md + 2.dp),
@@ -838,6 +843,12 @@ private fun SettingsScreen(model: AppModel) {
             Column(Modifier.padding(DesignTokens.Spacing.md + 2.dp), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
                 Text("Privacy", style = ui(Size.base, FontWeight.SemiBold))
                 Text("Everything happens on this phone. No account, no ads, no tracking.", style = ui(Size.sm), color = DesignTokens.Palette.Text.secondary)
+                if (Telemetry.dsn() != null) {
+                    Text(
+                        "If the app crashes, it sends an anonymous crash report so the bug can be fixed. Sample names and paths are left out.",
+                        style = ui(Size.sm), color = DesignTokens.Palette.Text.secondary,
+                    )
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Panel.rule))
             Column(Modifier.padding(DesignTokens.Spacing.md + 2.dp), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
