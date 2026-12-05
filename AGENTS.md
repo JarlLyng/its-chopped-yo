@@ -185,8 +185,11 @@ as in `specs/audio-processing.md` (v0.3):
   DSN comes from `SENTRY_DSN` or `sentry.dsn` in the git-ignored `android/local.properties` (the
   script stops without a whole one). Without the key, release builds are unsigned, as in CI. Play App
   Signing holds the app signing key. Uploads go through the Play API with the hub's keyless
-  `play-publisher` service account, once the owner has given it access to this app; the first upload
-  waits for the owner's yes. The Play app exists since 2026-12-05 (the owner).
+  `play-publisher` service account, which has access to this app. The Play app exists since
+  2026-12-05 (the owner). The first bundle, 0.1-test (1), went to internal testing on 2026-12-05, on
+  the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. Until the app has
+  been set up and reviewed, Play calls it "com.iamjarl.itschoppedyo (unreviewed)", and the store page
+  is found only through the "Download test app" link on the tester page (it carries an `ah=` key).
 - Both apps' self-test and both test suites run the same case runner: `ios/ChoppedSpecRunner` and
   `android/core/src/sharedTest`.
 - A change to the spec changes `tools/reference.py` and the testdata in the same commit; both
