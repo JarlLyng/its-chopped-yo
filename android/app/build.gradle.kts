@@ -33,19 +33,19 @@ android {
         buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "").replace("\"", "")}\"")
     }
 
-    // Signing for a bundle to Play, with the owner's upload key. The key file and its password are
-    // read from Gradle properties in ~/.gradle/gradle.properties on the owner's Mac, never from this
-    // repo. Without them (CI, and any other machine) release builds stay unsigned, as before.
-    val uploadStoreFile = providers.gradleProperty("choppedUploadStoreFile").orNull?.trim()
-    val uploadKeyAlias = providers.gradleProperty("choppedUploadKeyAlias").orNull?.trim()
-    val uploadPassword = providers.gradleProperty("choppedUploadPassword").orNull
-    val canSign = !uploadStoreFile.isNullOrEmpty() && !uploadKeyAlias.isNullOrEmpty() && !uploadPassword.isNullOrEmpty()
+    // Signing for a bundle to Play, with the owner's upload key, as in WODrounds. The key store
+    // lives in ~/.android/keystores/ on the owner's Mac and its password in the macOS keychain;
+    // android/scripts/bundle-release.sh passes both in through the environment. Without them (CI,
+    // and any other machine) release builds stay unsigned, as before.
+    val uploadStore = System.getenv("CHOPPED_UPLOAD_STORE")?.trim()
+    val uploadPassword = System.getenv("CHOPPED_UPLOAD_PASSWORD")
+    val canSign = !uploadStore.isNullOrEmpty() && !uploadPassword.isNullOrEmpty()
     signingConfigs {
         if (canSign) {
             create("upload") {
-                storeFile = file(uploadStoreFile!!)
+                storeFile = file(uploadStore!!)
                 storePassword = uploadPassword
-                keyAlias = uploadKeyAlias
+                keyAlias = "upload"
                 // A PKCS12 key store, as keytool makes by default, has one password for both.
                 keyPassword = uploadPassword
             }
