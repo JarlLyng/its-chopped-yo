@@ -44,6 +44,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -509,20 +510,7 @@ private fun FileScreen(model: AppModel) {
             }
         }
 
-        Key(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp), selected = model.playing, radius = DesignTokens.Radius.lg - 2.dp,
-            enabled = output != null, onClick = { model.togglePlay() },
-        ) {
-            Row(
-                Modifier.padding(horizontal = DesignTokens.Spacing.md + 2.dp).heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm + 2.dp),
-            ) {
-                Led(model.playing)
-                Text(if (model.playing) "■" else "▶", style = ui(Size.base))
-                Text(if (model.playing) "STOP" else "PLAY", style = mono(Size.sm, 0.08f))
-                Text("the result", style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary)
-            }
-        }
+        PlayResultKey(model)
         model.note?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary) }
         model.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
 
@@ -931,9 +919,29 @@ private fun SelfTestScreen(model: AppModel) {
  * (only in debug builds until purchases exist). Every change runs the file again, so PLAY on the
  * file screen plays the edited result. The same screen and words as EditView on iOS.
  */
+/** PLAY or STOP for the processed result, on the file screen and the edit screen. */
+@Composable
+private fun PlayResultKey(model: AppModel) {
+    Key(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp), selected = model.playing, radius = DesignTokens.Radius.lg - 2.dp,
+        enabled = model.output != null, onClick = { model.togglePlay() },
+    ) {
+        Row(
+            Modifier.padding(horizontal = DesignTokens.Spacing.md + 2.dp).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm + 2.dp),
+        ) {
+            Led(model.playing)
+            Text(if (model.playing) "■" else "▶", style = ui(Size.base))
+            Text(if (model.playing) "STOP" else "PLAY", style = mono(Size.sm, 0.08f))
+            Text("the result", style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary)
+        }
+    }
+}
+
 @Composable
 private fun EditScreen(model: AppModel) {
     val file = model.file
+    DisposableEffect(Unit) { onDispose { model.stop() } }
     PanelScreen(bottom = {
         Pad(Modifier.weight(2f).height(64.dp), onClick = { model.back() }) {
             Text("Done", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
@@ -1011,10 +1019,7 @@ private fun Editor(model: AppModel, file: LoadedFile) {
             Text(edit.normalizeDb?.let { "NORM ${Edit.dbLabel(it)}" } ?: "NORM OFF", style = mono(Size.xs), color = Panel.displayText2)
         }
     }
-    Text(
-        "Drag the start or the end on the display. It snaps to the nearest zero crossing.",
-        style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
-    )
+    PlayResultKey(model)
 
     SilkLabel("TRIM") {
         Text(
@@ -1025,6 +1030,10 @@ private fun Editor(model: AppModel, file: LoadedFile) {
             }.padding(vertical = DesignTokens.Spacing.md).semantics { contentDescription = "Reset trim" },
         )
     }
+    Text(
+        "Drag the start or the end on the display. It snaps to the nearest zero crossing.",
+        style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+    )
 
     SilkLabel("FADE")
     FadeStepper("IN", edit.fadeInMs) { model.updateEdit(model.edit.copy(fadeInMs = it)) }
@@ -1353,6 +1362,9 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
             )
         }
         if (model.chainFiles.isEmpty()) {
+            Key(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Add files" }, onClick = doChainImport) {
+                Text("ADD FILES", style = mono(Size.sm, 0.08f), modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = DesignTokens.Spacing.md))
+            }
             Text("Add the files to join. Each one gets its own slot, in the order shown.", style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary)
         }
         model.chainFiles.forEachIndexed { i, f -> ChainRow(model, i, f) }

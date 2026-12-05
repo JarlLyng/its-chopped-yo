@@ -3,8 +3,8 @@ import IAMJARLDesignTokens
 import SwiftUI
 
 /// Pro: trim, fade and normalize on the open file. Reached from the EDIT keys on the file screen
-/// (only in debug builds until purchases exist). Every change runs the file again, so PLAY on the
-/// file screen plays the edited result. The same screen and words as EditScreen on Android.
+/// (debug and TestFlight builds until purchases exist). Every change runs the file again, so PLAY
+/// here and on the file screen plays the edited result. The same screen and words as EditScreen on Android.
 struct EditView: View {
     @Environment(AppModel.self) private var model
 
@@ -37,6 +37,7 @@ struct EditView: View {
                 .frame(maxWidth: 140)
             }
         }
+        .onDisappear { model.stop() }
     }
 
     @ViewBuilder
@@ -77,8 +78,7 @@ struct EditView: View {
             .foregroundStyle(Panel.displayText2)
         }
 
-        Text("Drag the start or the end on the display. It snaps to the nearest zero crossing.")
-            .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+        PlayResultKey()
 
         SilkLabel(title: "TRIM") {
             Button {
@@ -94,6 +94,8 @@ struct EditView: View {
             .disabled(!edit.isTrimmed)
             .accessibilityLabel("Reset trim")
         }
+        Text("Drag the start or the end on the display. It snaps to the nearest zero crossing.")
+            .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
 
         SilkLabel("FADE")
         FadeStepper(label: "IN", ms: edit.fadeInMS) { ms in

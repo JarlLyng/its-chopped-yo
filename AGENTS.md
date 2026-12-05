@@ -131,8 +131,10 @@ as in `specs/audio-processing.md` (v0.3):
   alone, not trim, fades or normalize.
 - Only WAV and AIFF in (the owner's decision for the first version): no MP3, M4A, FLAC or CAF. No
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).
-- No crash reports are sent yet: Sentry is built in on both platforms, but no build has a DSN, so it
-  never starts (see Conventions).
+- Crash reports come only from iOS builds made by Xcode Cloud, which writes the DSN from the
+  workflow's secret (the owner saw the privacy line about crash reports in TestFlight build 0.1 (4),
+  2026-12-05). Local builds and every Android build so far have no DSN, so Sentry never starts there
+  (see Conventions).
 - No transfer to Digitakt or Digitakt II (they take files only through Elektron Transfer or SDS).
 - No editing of a machine's projects, presets, patterns or p-locks.
 - No effects (EQ, compression, time-stretch, pitch), no sequencer, no pads, no stem separation.
@@ -216,9 +218,9 @@ as in `specs/audio-processing.md` (v0.3):
   - Crash reports only: no sessions, no tracing, no MetricKit. Android starts Sentry only from
     `ChoppedApp` (`io.sentry.auto-init` is false and the SDK's start-up providers are removed).
     The SDK adds Android's `INTERNET` permission, used only to send a report.
-  - One Sentry project for both platforms, `itschoppedyo` (Error Monitoring only). The DSN comes
-    from the owner when there is a build for testers; until then build without one, so the app
-    sends nothing.
+  - One Sentry project for both platforms, `itschoppedyo` (Error Monitoring only). Xcode Cloud's
+    iOS builds get the DSN from the workflow's secret. Build locally without one, so a local
+    build sends nothing; an Android build for testers gets its DSN from the owner.
   - The user is `anonymous`. `beforeSend` removes `contexts.device.id` (and on iOS
     `app.device_app_hash`, and the container UUID in frame and image paths).
   - No session replay, screenshots, view hierarchy or tracing.

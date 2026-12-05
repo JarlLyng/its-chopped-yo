@@ -156,6 +156,29 @@ struct ProKey: View {
     }
 }
 
+/// PLAY or STOP for the processed result, on the file screen and the edit screen.
+struct PlayResultKey: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.togglePlay()
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.sm + 2) {
+                LED(on: model.playing)
+                Image(systemName: model.playing ? "stop.fill" : "play.fill")
+                Text(model.playing ? "STOP" : "PLAY").font(.mono(.sm)).tracking(1)
+                Text("the result").font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                Spacer()
+            }
+            .padding(.horizontal, DesignTokens.Spacing.md + 2)
+            .frame(minHeight: 56)
+        }
+        .buttonStyle(KeyStyle(selected: model.playing, radius: DesignTokens.Radius.lg - 2))
+        .disabled(model.output == nil)
+    }
+}
+
 // MARK: File
 
 struct FileView: View {
@@ -200,21 +223,7 @@ struct FileView: View {
                 .accessibilityIdentifier("formatLine")
             }
 
-            Button {
-                model.togglePlay()
-            } label: {
-                HStack(spacing: DesignTokens.Spacing.sm + 2) {
-                    LED(on: model.playing)
-                    Image(systemName: model.playing ? "stop.fill" : "play.fill")
-                    Text(model.playing ? "STOP" : "PLAY").font(.mono(.sm)).tracking(1)
-                    Text("the result").font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
-                    Spacer()
-                }
-                .padding(.horizontal, DesignTokens.Spacing.md + 2)
-                .frame(minHeight: 56)
-            }
-            .buttonStyle(KeyStyle(selected: model.playing, radius: DesignTokens.Radius.lg - 2))
-            .disabled(model.output == nil)
+            PlayResultKey()
 
             if let note = model.note {
                 Text(note).font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
