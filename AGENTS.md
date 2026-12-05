@@ -15,7 +15,9 @@ must give the same bytes for the same input and settings.
 - **License:** [MIT](LICENSE), open source.
 - **Price:** free download, Pro as a one-time purchase (the owner, 2026-12-04; the amount is in the
   hub). No subscription, no ads.
-- **Status:** in development. No store record, no registered bundle ID or package name.
+- **Status:** in development. The App Store record and the bundle ID `com.iamjarl.itschoppedyo` exist
+  (2026-12-04, pre-launch), and internal TestFlight builds come from Xcode Cloud. No Play app and no
+  Android package name yet.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
 
 ## Boundaries: work only in this repo
@@ -141,7 +143,7 @@ as in `specs/audio-processing.md` (v0.3):
 - No USB audio streaming. Writing straight to a sampler in USB disk mode is unbuilt and untested.
 
 ## Requirements
-- iOS 17+ and Android targetSdk 36, minSdk 29 (the owner, 2026-12-04). No store record yet.
+- iOS 17+ and Android targetSdk 36, minSdk 29 (the owner, 2026-12-04). No Play app yet.
 - Development: Xcode 27, Swift 6; JDK 17, Android SDK 37.1 (compileSdk 37.1; targetSdk stays 36), Gradle wrapper 9.9.2, AGP 9.5.3.
 
 ## Build & run
