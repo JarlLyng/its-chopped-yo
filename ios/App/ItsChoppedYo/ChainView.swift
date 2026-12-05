@@ -52,6 +52,20 @@ struct ChainView: View {
                 .accessibilityLabel("Add files")
             }
             if model.chainFiles.isEmpty {
+                Button {
+                    model.importTarget = .chain
+                    importing = true
+                } label: {
+                    HStack(spacing: DesignTokens.Spacing.sm) {
+                        Image(systemName: "doc.badge.plus")
+                        Text("ADD FILES").font(.mono(.sm)).tracking(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.md)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(KeyStyle())
+                .accessibilityLabel("Add files")
                 Text("Add the files to join. Each one gets its own slot, in the order shown.")
                     .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
             }
