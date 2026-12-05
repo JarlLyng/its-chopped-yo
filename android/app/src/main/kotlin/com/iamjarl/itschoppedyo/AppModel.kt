@@ -150,10 +150,13 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
     private var chainGeneration = 0
 
     /**
-     * Pro tools that have a screen open in debug builds, so they can be tried before purchases
-     * exist. Release builds show the Pro sheet for all of them.
+     * Pro tools open in debug builds and in builds for Play internal testing (made with
+     * -PproTestUnlock=true), so they can be tried before purchases exist, as in TestFlight on iOS.
+     * Other release builds show the Pro sheet for all of them. Never send a build with the flag to
+     * production or review (AGENTS.md).
      */
-    val proUnlocked: Boolean = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val proUnlocked: Boolean =
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 || BuildConfig.PRO_TEST_UNLOCK
 
     private var generation = 0
     private var player: MediaPlayer? = null

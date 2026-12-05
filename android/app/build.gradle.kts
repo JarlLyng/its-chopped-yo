@@ -20,7 +20,14 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1"
+        // A build for Play internal testing passes -PproTestUnlock=true, which opens the Pro tools
+        // until purchases exist (as TestFlight does on iOS) and puts "-test" after the version name,
+        // so the bundle is easy to tell apart in Play Console. Play cannot tell the app which track
+        // installed it, so the flag is the only way. Never promote such a bundle to production:
+        // build a new one without the flag (AGENTS.md).
+        val proTestUnlock = providers.gradleProperty("proTestUnlock").orElse("false").get().trim() == "true"
+        versionName = if (proTestUnlock) "0.1-test" else "0.1"
+        buildConfigField("boolean", "PRO_TEST_UNLOCK", proTestUnlock.toString())
         // The Sentry DSN, empty unless a tester build passes -PsentryDsn=... (or sets it in
         // ~/.gradle/gradle.properties, never in this repo). Empty means Sentry never starts.
         val sentryDsn = providers.gradleProperty("sentryDsn").orElse("").get().trim()

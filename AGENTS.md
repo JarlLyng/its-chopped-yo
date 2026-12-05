@@ -103,8 +103,12 @@ Record (`RecordView.swift` with `Recorder`, `Record.kt` with `RecordScreen`), re
 the system uses into a 24-bit WAV, at most `Edit.maxRecordingSeconds`, and opens it on the file
 screen like any other file. Until purchases exist, all six open in debug builds and, on iOS, in TestFlight builds
 (`proUnlocked`, `Distribution.isTestBuild()`: StoreKit's app transaction is from the sandbox or Xcode; the owner, 2026-12-04); App Store
-builds and Android release builds still show the Pro sheet. **Hard rule: `isTestBuild` must not
-unlock Pro in any build sent to App Review.** Review runs in the sandbox, so the check is true there
+builds still show the Pro sheet. On Android they also open in builds for Play internal testing, made
+with `-PproTestUnlock=true` (`BuildConfig.PRO_TEST_UNLOCK`, version name `0.1-test`, Sentry
+environment `test`; the owner, 2026-12-05), since Play cannot tell an app which track installed it;
+other Android release builds show the Pro sheet. **Hard rule: `isTestBuild` must not
+unlock Pro in any build sent to App Review, and a bundle built with `proTestUnlock` is never
+promoted to production or sent to review on Play: build a new one without the flag.** Review runs in the sandbox, so the check is true there
 too and reviewers could not try the purchase (Apple's App Review help, "Configure In-App Purchases
 for review"). It goes when purchases are built, before the first submission. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
@@ -123,7 +127,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro yet: purchases are not wired. Every Pro tool has a screen in debug builds and iOS TestFlight builds only. Own presets
+- No Pro yet: purchases are not wired. Every Pro tool has a screen in debug builds, iOS TestFlight builds and Android builds made with `proTestUnlock` only. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
@@ -172,6 +176,8 @@ as in `specs/audio-processing.md` (v0.3):
 - The Android app: `cd android && ./gradlew :app:installDebug`. Saving uses the system's save
   dialog with the MIME type Android's own table gives for the extension (`audio/x-wav`), or the
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.
+  A bundle for Play internal testing is built with `-PproTestUnlock=true` (and the DSN, see
+  Conventions); CI builds release without it, so Pro stays locked there.
 - Both apps' self-test and both test suites run the same case runner: `ios/ChoppedSpecRunner` and
   `android/core/src/sharedTest`.
 - A change to the spec changes `tools/reference.py` and the testdata in the same commit; both

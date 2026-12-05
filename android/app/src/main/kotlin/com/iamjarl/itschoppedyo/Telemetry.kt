@@ -31,7 +31,11 @@ object Telemetry {
         val dsn = dsn() ?: return
         SentryAndroid.init(context) { options ->
             options.dsn = dsn
-            options.environment = if (BuildConfig.DEBUG) "debug" else "production"
+            options.environment = when {
+                BuildConfig.DEBUG -> "debug"
+                BuildConfig.PRO_TEST_UNLOCK -> "test"
+                else -> "production"
+            }
             options.isSendDefaultPii = false
             options.tracesSampleRate = null
             // Crash reports only: no sessions, so no session `did` from the installation file.
