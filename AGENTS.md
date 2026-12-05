@@ -178,6 +178,18 @@ as in `specs/audio-processing.md` (v0.3):
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.
   A bundle for Play internal testing is built with `-PproTestUnlock=true` (and the DSN, see
   Conventions); CI builds release without it, so Pro stays locked there.
+- Signing for Play, as in WODrounds: `android/scripts/bundle-release.sh test` builds a signed bundle
+  for internal testing (Pro test unlock on). The upload key is
+  `~/.android/keystores/itschoppedyo-upload.jks` (alias `upload`, PKCS12), its password is in the
+  macOS keychain under `itschoppedyo-android-upload`, never printed or written to a file, and the
+  DSN comes from `SENTRY_DSN` or `sentry.dsn` in the git-ignored `android/local.properties` (the
+  script stops without a whole one). Without the key, release builds are unsigned, as in CI. Play App
+  Signing holds the app signing key. Uploads go through the Play API with the hub's keyless
+  `play-publisher` service account, which has access to this app. The Play app exists since
+  2026-12-05 (the owner). The first bundle, 0.1-test (1), went to internal testing on 2026-12-05, on
+  the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. Until the app has
+  been set up and reviewed, Play calls it "com.iamjarl.itschoppedyo (unreviewed)", and the store page
+  is found only through the "Download test app" link on the tester page (it carries an `ah=` key).
 - Both apps' self-test and both test suites run the same case runner: `ios/ChoppedSpecRunner` and
   `android/core/src/sharedTest`.
 - A change to the spec changes `tools/reference.py` and the testdata in the same commit; both
