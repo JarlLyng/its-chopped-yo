@@ -9,22 +9,105 @@
       integrity="sha384-hUPB2IEbh3X6qqzn9cP9ieh6U+JMvrEkjpVvuFWkDnrCAClG5ksOnoJc3YUml34Y">
     <link rel="stylesheet" href="/assets/iamjarl-design@v1.38.0/dist/kit/kit.css"
       integrity="sha384-l5NRncNXiZPSBzfUXFSPTuA726nQVj6EqHjDp0hY1pMDu6iSceE5lYPpN0wcpPVF">
-    <title>It's chopped, yo!</title>
-    <meta name="description" content="A phone app that gets sounds ready for hardware samplers. Everything happens on the phone.">
+    <script type="module" src="/assets/iamjarl-design@v1.38.0/dist/components/ij-nav.js"
+      integrity="sha384-PU6O4VohIxLgpo70HW+OJV0J6Y037bUE2d2ZWLw81sC1MR0pg+G0ud8m+4KyZct6"></script>
+    <title>It's chopped, yo! · Sample prep on the phone</title>
+    <meta name="description" content="A phone app for iPhone and Android that gets sounds ready for a hardware sampler. WAV and AIFF in, the sample rate, bit depth and channels you pick out, all on the phone.">
     <link rel="canonical" href="https://itschoppedyo.iamjarl.com/">
 </head>
 <body class="ij-page">
   <a class="ij-skip" href="#main">Skip to content</a>
-  <main id="main" class="ij-container ij-section">
-    <article class="ij-measure ij-stack">
-      <h1 class="ij-headline">It's chopped, yo!</h1>
-      <p class="ij-lede">A phone app for iPhone and Android that gets sounds ready for hardware samplers. Everything happens on the phone.</p>
-      <p>It's in testing now, and this page grows when it's out. Until then there is the <a href="/privacy.html">privacy policy</a>, and you can write to <a href="mailto:support@iamjarl.com">support@iamjarl.com</a>.</p>
-    </article>
+  <ij-nav>
+    <a slot="brand" href="/">It's chopped, yo!</a>
+    <a slot="links" href="#free">What it does</a>
+    <a slot="links" href="#pro">Pro</a>
+    <a slot="links" href="#limits">Limits</a>
+    <a slot="secondary" href="https://github.com/JarlLyng/its-chopped-yo">GitHub</a>
+  </ij-nav>
+
+  <main id="main">
+
+    <section class="ij-hero ij-hero--centred">
+      <div class="ij-container ij-hero__inner">
+        <div class="ij-hero__text">
+          <p class="ij-label">For iPhone and Android</p>
+          <h1 class="ij-display">Sample prep on the phone.</h1>
+          <p class="ij-lede">It's chopped, yo! gets sounds ready for a hardware sampler, right on your phone. Open a WAV or AIFF file, pick a format, play the result and save it to a folder or share it.</p>
+          <div class="ij-store">
+            <p class="ij-store-facts">Not in the App Store or on Google Play yet · in testing on iPhone and Android</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ij-section ij-section--band" aria-label="A note from the maker">
+      <div class="ij-container">
+        <div class="ij-maker">
+          <p>I record a lot of sounds outside with my phone, and before any of them reached my sampler they had to go through the computer first. So I put that prep on the phone.</p>
+          <p class="ij-maker__sign">Jarl</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ij-section" id="free" aria-labelledby="free-h">
+      <div class="ij-container ij-stack ij-measure">
+        <p class="ij-label">Free</p>
+        <h2 class="ij-headline" id="free-h">One file at a time, done properly.</h2>
+        <p>Open a WAV or AIFF file from the file picker, or share it to the app from another one. The display shows the file as it is and as it will be, so you see the sample rate, bit depth and channels before you save. The built-in presets are 48 kHz, in 16 or 24 bit, mono or stereo.</p>
+        <p>Mono is a real mono sum. Left and right are averaged into one channel, so a sound that sits on one side isn't lost, and the app never just keeps the left channel.</p>
+        <p>Play the result, then save it to a folder or share it. Settings lets you turn dither on or off.</p>
+      </div>
+    </section>
+
+    <section class="ij-section ij-section--band" id="pro" aria-labelledby="pro-h">
+      <div class="ij-container ij-stack">
+        <p class="ij-label">Pro</p>
+        <h2 class="ij-headline" id="pro-h">More tools, paid for once.</h2>
+        <p class="ij-measure">Pro will be a one-time purchase, with no subscription. While the app is in testing, Pro is open.</p>
+        <div class="ij-traits">
+          <div class="ij-trait"><h3 class="ij-title">Edit</h3><p>Trim with two handles that snap to a zero crossing, fade in and out in milliseconds, and normalize.</p></div>
+          <div class="ij-trait"><h3 class="ij-title">Slice</h3><p>Cut a sound into 2 to 64 equal slices, saved as numbered files in their own folder.</p></div>
+          <div class="ij-trait"><h3 class="ij-title">Chain</h3><p>Join several sounds into one file with equal slots, for samplers that slice a file evenly.</p></div>
+          <div class="ij-trait"><h3 class="ij-title">Batch</h3><p>Convert a whole folder with one preset into a new folder with the subfolders kept, and see any file that couldn't be read and why.</p></div>
+          <div class="ij-trait"><h3 class="ij-title">Your own presets</h3><p>Choose from a list of sample rates from 8 to 96 kHz, 16 or 24 bit, mono, left only, right only or stereo, and WAV or AIFF.</p></div>
+          <div class="ij-trait"><h3 class="ij-title">Record</h3><p>Up to two minutes from the phone's microphone, into a 24-bit WAV you can prep like any other file.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ij-section" id="limits" aria-labelledby="limits-h">
+      <div class="ij-container ij-stack ij-measure">
+        <p class="ij-label">What it doesn't do</p>
+        <h2 class="ij-headline" id="limits-h">It preps files, and that's it.</h2>
+        <p>It reads WAV and AIFF only, so an MP3 or a FLAC file has to be converted somewhere else first. It doesn't send files straight to a sampler over USB, so you still move them the way your sampler's manual describes.</p>
+        <p>There are no effects and no time-stretch. Slices are equal, with no transient detection. It never opens or changes a sampler's projects.</p>
+      </div>
+    </section>
+
+    <section class="ij-section ij-section--band" id="privacy" aria-labelledby="privacy-h">
+      <div class="ij-container ij-stack ij-measure">
+        <p class="ij-label">Privacy</p>
+        <h2 class="ij-headline" id="privacy-h">Your sounds stay on your phone.</h2>
+        <p>There's no account, no ads and no tracking. Your samples, their names and where you keep them never leave the phone. The microphone is used only when you tap Record, and a recording stays on the phone until you save or share it.</p>
+        <p>If the app crashes, it sends an anonymous crash report so I can fix the bug, with sample names and paths taken out. The <a href="/privacy.html">privacy policy</a> has the details.</p>
+        <p>The code is open source under the MIT license, <a href="https://github.com/JarlLyng/its-chopped-yo">on GitHub</a>.</p>
+      </div>
+    </section>
+
+    <section class="ij-section" aria-labelledby="ideas-h">
+      <div class="ij-container ij-stack ij-measure">
+        <p class="ij-label">Ideas</p>
+        <h2 class="ij-headline" id="ideas-h">Tell me what your sampler needs.</h2>
+        <p>There's a thread on Elektronauts about what sample prep on the phone should do, and it's a good place for ideas. <a href="https://www.elektronauts.com/t/sample-prep-on-the-phone-what-would-you-need/259943">Read the thread on Elektronauts</a></p>
+        <p>You can also write to <a href="mailto:support@iamjarl.com">support@iamjarl.com</a>, especially if your sampler needs a format the app can't make yet.</p>
+      </div>
+    </section>
+
   </main>
-    <footer class="ij-container ij-section ij-small">
-      <p><a href="/">Home</a> · <a href="/privacy.html">Privacy policy</a> · <a href="https://github.com/JarlLyng/its-chopped-yo">Source on GitHub</a> · <a href="mailto:support@iamjarl.com">support@iamjarl.com</a></p>
-      <p>© 2026 IAMJARL</p>
-    </footer>
+  <footer class="ij-container ij-section ij-small">
+    <p><a href="/">Home</a> · <a href="/privacy.html">Privacy policy</a> · <a href="https://github.com/JarlLyng/its-chopped-yo">Source on GitHub</a> · <a href="mailto:support@iamjarl.com">support@iamjarl.com</a></p>
+    <p>It's chopped, yo! is an independent app and is not affiliated with any hardware maker.</p>
+    <p>© 2026 IAMJARL</p>
+  </footer>
 </body>
 </html>

@@ -9,15 +9,23 @@
       integrity="sha384-hUPB2IEbh3X6qqzn9cP9ieh6U+JMvrEkjpVvuFWkDnrCAClG5ksOnoJc3YUml34Y">
     <link rel="stylesheet" href="/assets/iamjarl-design@v1.38.0/dist/kit/kit.css"
       integrity="sha384-l5NRncNXiZPSBzfUXFSPTuA726nQVj6EqHjDp0hY1pMDu6iSceE5lYPpN0wcpPVF">
+    <script type="module" src="/assets/iamjarl-design@v1.38.0/dist/components/ij-nav.js"
+      integrity="sha384-PU6O4VohIxLgpo70HW+OJV0J6Y037bUE2d2ZWLw81sC1MR0pg+G0ud8m+4KyZct6"></script>
     <title>Privacy policy · It's chopped, yo!</title>
-    <meta name="description" content="It's chopped, yo! works on your phone. Your samples never leave it. The only thing it sends is an anonymous crash report, with nothing that identifies you or your phone.">
+    <meta name="description" content="It's chopped, yo! works on your phone. Your samples never leave it. The only thing it sends is an anonymous crash report, with no ID tied to you or your phone.">
     <link rel="canonical" href="https://itschoppedyo.iamjarl.com/privacy.html">
 </head>
 <body class="ij-page">
   <a class="ij-skip" href="#main">Skip to content</a>
+  <ij-nav>
+    <a slot="brand" href="/">It's chopped, yo!</a>
+    <a slot="links" href="/#free">What it does</a>
+    <a slot="links" href="/#pro">Pro</a>
+    <a slot="links" href="/#limits">Limits</a>
+    <a slot="secondary" href="https://github.com/JarlLyng/its-chopped-yo">GitHub</a>
+  </ij-nav>
   <main id="main" class="ij-container ij-section">
     <article class="ij-measure ij-stack">
-      <p class="ij-label"><a href="/">It's chopped, yo!</a></p>
       <h1 class="ij-headline">Privacy policy</h1>
       <p class="ij-small">Last updated 6 December 2026</p>
 
@@ -50,6 +58,7 @@
   </main>
     <footer class="ij-container ij-section ij-small">
       <p><a href="/">Home</a> · <a href="/privacy.html">Privacy policy</a> · <a href="https://github.com/JarlLyng/its-chopped-yo">Source on GitHub</a> · <a href="mailto:support@iamjarl.com">support@iamjarl.com</a></p>
+      <p>It's chopped, yo! is an independent app and is not affiliated with any hardware maker.</p>
       <p>© 2026 IAMJARL</p>
     </footer>
 </body>
