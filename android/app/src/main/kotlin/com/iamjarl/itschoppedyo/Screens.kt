@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -839,6 +840,16 @@ private fun SettingsScreen(model: AppModel) {
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Panel.rule))
+            val uriHandler = LocalUriHandler.current
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { uriHandler.openUri(PRIVACY_POLICY_URL) }
+                    .padding(horizontal = DesignTokens.Spacing.md + 2.dp).heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Privacy policy", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                Text("OPEN ›", style = mono(Size.xs, 0.08f), color = DesignTokens.Palette.Text.tertiary)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Panel.rule))
             Column(Modifier.padding(DesignTokens.Spacing.md + 2.dp), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
                 Text("Licenses", style = ui(Size.base, FontWeight.SemiBold))
                 Text(
@@ -867,6 +878,9 @@ private fun SettingsScreen(model: AppModel) {
         )
     }
 }
+
+/** The privacy policy on the app's site (docs/privacy.html), the same address as on iOS. */
+private const val PRIVACY_POLICY_URL = "https://itschoppedyo.iamjarl.com/privacy.html"
 
 // ---- Self-test
 
