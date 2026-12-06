@@ -12,8 +12,11 @@ must give the same bytes for the same input and settings.
 
 - **Developer:** [IAMJARL](https://iamjarl.com) (Jarl). The full personal name is never used in copy or docs; see `BRAND_LEGAL.md` in the hub.
 - **Website:** itschoppedyo.iamjarl.com, from `docs/` on `main` through GitHub Pages (`docs/CNAME`),
-  not live until the owner turns Pages on and the hub adds the DNS record. Plain HTML with
-  iamjarl-design's CSS at v1.38.0 in `docs/assets/`, no analytics and no cookies. `privacy.html` is
+  Pages is on (the owner, 2026-12-06), and the address answers once the hub adds the DNS record.
+  Plain HTML with iamjarl-design's CSS and `<ij-nav>` at v1.38.0 in `docs/assets/` (unedited, with
+  SRI), no analytics and no cookies. The footer is plain until `its-chopped-yo` is in
+  iamjarl-design's `apps.json`, which `<ij-footer>` needs. The front page names no machine and says
+  the app is not affiliated with any hardware maker. `sitemap.xml` has no `lastmod`. `privacy.html` is
   the privacy policy; Settings links to it on both platforms (`privacyPolicyURL` in `Views.swift`,
   `PRIVACY_POLICY_URL` in `Screens.kt`). Change the policy before the app handles data differently.
 - **License:** [MIT](LICENSE), open source.
