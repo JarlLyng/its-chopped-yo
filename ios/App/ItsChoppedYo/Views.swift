@@ -630,6 +630,18 @@ struct SettingsView: View {
                 }
                 .padding(DesignTokens.Spacing.md + 2)
                 Rectangle().fill(Panel.rule).frame(height: 1)
+                Link(destination: privacyPolicyURL) {
+                    HStack {
+                        Text("Privacy policy").font(.token(.base).weight(.semibold))
+                        Spacer()
+                        Text("OPEN ›").font(.mono(.xs)).tracking(1).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.md + 2)
+                    .frame(minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Rectangle().fill(Panel.rule).frame(height: 1)
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     Text("Licenses").font(.token(.base).weight(.semibold))
                     Text("Resampling uses libsamplerate 0.2.2 by Erik de Castro Lopo, under the BSD 2-Clause license.")
@@ -666,3 +678,6 @@ struct SettingsView: View {
         return "VERSION \(v) (\(b)) · IAMJARL"
     }
 }
+
+/// The privacy policy on the app's site (docs/privacy.html), the same address as on Android.
+private let privacyPolicyURL = URL(string: "https://itschoppedyo.iamjarl.com/privacy.html")!

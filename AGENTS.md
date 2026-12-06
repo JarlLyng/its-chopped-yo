@@ -11,7 +11,11 @@ no ads, no tracking. Two native apps (SwiftUI on iOS, Kotlin with Jetpack Compos
 must give the same bytes for the same input and settings.
 
 - **Developer:** [IAMJARL](https://iamjarl.com) (Jarl). The full personal name is never used in copy or docs; see `BRAND_LEGAL.md` in the hub.
-- **Website:** none yet (planned: itschoppedyo.iamjarl.com).
+- **Website:** itschoppedyo.iamjarl.com, from `docs/` on `main` through GitHub Pages (`docs/CNAME`),
+  not live until the owner turns Pages on and the hub adds the DNS record. Plain HTML with
+  iamjarl-design's CSS at v1.38.0 in `docs/assets/`, no analytics and no cookies. `privacy.html` is
+  the privacy policy; Settings links to it on both platforms (`privacyPolicyURL` in `Views.swift`,
+  `PRIVACY_POLICY_URL` in `Screens.kt`). Change the policy before the app handles data differently.
 - **License:** [MIT](LICENSE), open source.
 - **Price:** free download, Pro as a one-time purchase (the owner, 2026-12-04; the amount is in the
   hub). No subscription, no ads.
