@@ -86,7 +86,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.core:core-ktx:1.16.0")
     // Anonymous crash reports (Telemetry.kt). Pinned: check the anonymity again at every upgrade.
-    implementation("io.sentry:sentry-android-core:8.64.0")
+    implementation("io.sentry:sentry-android-core:8.66.0")
 }
 
 val copyTestdataAssets = tasks.register<Sync>("copyTestdataAssets") {
