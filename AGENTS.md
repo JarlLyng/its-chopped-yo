@@ -147,8 +147,9 @@ as in `specs/audio-processing.md` (v0.3):
   AIFF-C output, no compressed AIFF-C input (ima4, ulaw, alaw).
 - Crash reports come only from iOS builds made by Xcode Cloud, which writes the DSN from the
   workflow's secret (the owner saw the privacy line about crash reports in TestFlight build 0.1 (4),
-  2026-12-05). Local builds and every Android build so far have no DSN, so Sentry never starts there
-  (see Conventions).
+  2026-12-05), and from Android bundles made with `android/scripts/bundle-release.sh`, which passes
+  the DSN and stops without a whole one. Other local builds and every CI build have no DSN, so
+  Sentry never starts there (see Conventions).
 - No transfer to Digitakt or Digitakt II (they take files only through Elektron Transfer or SDS).
 - No editing of a machine's projects, presets, patterns or p-locks.
 - No effects (EQ, compression, time-stretch, pitch), no sequencer, no pads, no stem separation.
