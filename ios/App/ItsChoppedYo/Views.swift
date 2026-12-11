@@ -1,5 +1,6 @@
 import ChoppedCore
 import IAMJARLDesignTokens
+import StoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -39,8 +40,9 @@ struct RootView: View {
             model.handlePicked(urls)
         }
         .onOpenURL { model.load($0) }
-        .sheet(item: $model.pro) { ProSheet(feature: $0) }
-        .sheet(isPresented: $model.proFromSettings) { ProSheet(feature: nil) }
+        // Sheets sit outside the environment set above, so they get the model themselves.
+        .sheet(item: $model.pro) { ProSheet(feature: $0).environment(model) }
+        .sheet(isPresented: $model.proFromSettings) { ProSheet(feature: nil).environment(model) }
     }
 }
 
@@ -516,8 +518,14 @@ struct SavedView: View {
 
 struct ProSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
+    /// SwiftUI's purchase action, which shows the App Store's sheet over this window.
+    @Environment(\.purchase) private var purchase
     /// The tool that was tapped, or nil when the sheet was opened from Settings.
     var feature: ProFeature?
+
+    private var store: Store { model.store }
+    private var busy: Bool { [.buying, .loading, .restoring].contains(store.status) }
 
     var body: some View {
         PanelScreen {
@@ -530,7 +538,7 @@ struct ProSheet: View {
                 } else {
                     Text("PRO").font(.mono(.lg))
                 }
-                Text("ONE-TIME PURCHASE · NO SUBSCRIPTION").foregroundStyle(Panel.displayText2)
+                Text(store.ownsPro ? "UNLOCKED · THANK YOU" : "ONE-TIME PURCHASE · NO SUBSCRIPTION").foregroundStyle(Panel.displayText2)
             }
 
             SilkLabel("PRO ADDS")
@@ -555,19 +563,59 @@ struct ProSheet: View {
             }
         } bottom: {
             VStack(spacing: DesignTokens.Spacing.xs) {
-                Button {} label: {
-                    Text("Buy Pro").font(.token(.lg).weight(.bold)).frame(maxWidth: .infinity, minHeight: 64)
-                }
-                .buttonStyle(PadStyle())
-                .disabled(true)
-                Button("Restore purchase") {}
+                if store.ownsPro {
+                    Button {
+                        dismiss()
+                        if let feature { model.openTool(feature) }
+                    } label: {
+                        Text(feature == nil ? "Done" : "Open \(feature!.key)")
+                            .font(.token(.lg).weight(.bold)).frame(maxWidth: .infinity, minHeight: 64)
+                    }
+                    .buttonStyle(PadStyle())
+                } else {
+                    Button {
+                        Task { await store.buy { try await purchase($0) } }
+                    } label: {
+                        Group {
+                            if store.status == .buying {
+                                ProgressView()
+                            } else if let price = store.price {
+                                Text("Buy Pro · \(price)")
+                            } else {
+                                Text("Buy Pro")
+                            }
+                        }
+                        .font(.token(.lg).weight(.bold)).frame(maxWidth: .infinity, minHeight: 64)
+                    }
+                    .buttonStyle(PadStyle())
+                    .disabled(busy || store.product == nil)
+                    Button("Restore purchase") {
+                        Task { await store.restore() }
+                    }
                     .font(.token(.base))
                     .foregroundStyle(DesignTokens.Palette.Text.secondary)
                     .frame(minHeight: 44)
-                    .disabled(true)
-                Text("Purchases are not set up in this build yet.")
-                    .font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                    .disabled(busy)
+                }
+                if let line = statusLine {
+                    Text(line)
+                        .font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                        .multilineTextAlignment(.center)
+                }
             }
+        }
+        .task { await store.loadProduct() }
+    }
+
+    /// The small line under the buttons: what is happening, or what went wrong, in plain words.
+    private var statusLine: String? {
+        switch store.status {
+        case .loading: return store.product == nil ? "Asking the App Store…" : nil
+        case .restoring: return "Looking for a Pro purchase on this Apple account…"
+        case .pending: return "Waiting for approval. Pro opens when the purchase is approved."
+        case .failed(let message): return message
+        case .idle, .buying:
+            return store.ownsPro ? nil : "Paid once, for this Apple account. Restore brings it back on a new phone."
         }
     }
 }
@@ -607,7 +655,7 @@ struct SettingsView: View {
                 model.proFromSettings = true
             } label: {
                 HStack(spacing: DesignTokens.Spacing.md + 2) {
-                    LED(on: false)
+                    LED(on: model.proUnlocked)
                     Text("Pro and restore purchase").font(.token(.base))
                     Spacer()
                     ProTag()
