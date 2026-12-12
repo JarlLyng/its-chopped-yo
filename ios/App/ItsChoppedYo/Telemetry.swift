@@ -54,7 +54,9 @@ enum Telemetry {
         #elseif DEBUG
         return "debug"
         #else
-        return Distribution.receiptSaysTest ? "testflight" : "production"
+        // Only a label on crash reports, never a reason to unlock anything. The receipt's file name
+        // is a guess that recent iOS does not always give, so a TestFlight crash may say production.
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "production"
         #endif
     }
 

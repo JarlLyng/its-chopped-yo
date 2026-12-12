@@ -142,15 +142,10 @@ final class AppModel {
     private(set) var playingChain = false
     private var chainGeneration = 0
 
-    /// Pro tools open their screens in debug and TestFlight builds, so testers can try them before
-    /// purchases exist (the owner, 2026-12-04). App Store builds show the Pro sheet for all of them.
-    /// In a release build it starts from the receipt's file name and is settled by StoreKit just after
-    /// launch (`Distribution.isTestBuild()`).
-    #if DEBUG
-    let proUnlocked = true
-    #else
-    private(set) var proUnlocked = Distribution.receiptSaysTest
-    #endif
+    /// The Pro purchase (Store.swift). Every build asks StoreKit, TestFlight's and App Review's too.
+    let store = Store()
+    /// Whether the Pro tools open their screens: only when this Apple account owns Pro.
+    var proUnlocked: Bool { store.ownsPro }
 
     private var generation = 0
     private var player: AVAudioPlayer?
@@ -166,12 +161,6 @@ final class AppModel {
         presetID = (builtIn + own).first { $0.id == stored }?.id ?? builtIn.first?.id ?? ""
         dither = UserDefaults.standard.object(forKey: "dither") as? Bool ?? true
         playerDelegate.onFinish = { [weak self] in Task { @MainActor in self?.playing = false } }
-        #if !DEBUG
-        Task { @MainActor [weak self] in
-            let test = await Distribution.isTestBuild()
-            self?.proUnlocked = test
-        }
-        #endif
     }
 
     var preset: Preset? { allPresets.first { $0.id == presetID } }
@@ -313,7 +302,7 @@ final class AppModel {
         reprocess()
     }
 
-    /// A Pro key was tapped: its screen in debug builds where it has one, otherwise the Pro sheet.
+    /// A Pro key was tapped: its screen when Pro is owned, otherwise the Pro sheet.
     func openTool(_ f: ProFeature) {
         if proUnlocked, [.trim, .fade, .normalize].contains(f) {
             path.append(.edit)
