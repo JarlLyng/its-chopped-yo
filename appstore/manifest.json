@@ -123,6 +123,168 @@
           "angle": 7
         }
       ]
+    },
+    {
+      "raw": "raw/1.0/ipad/file.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/1.png",
+      "shot_scale": 0.7,
+      "caption": "Sample prep,\n[on your iPad]",
+      "subline": "WAV or AIFF in, your sampler's format out.",
+      "stickers": [
+        {
+          "text": "Free",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        },
+        {
+          "text": "48 kHz",
+          "x": 0.14,
+          "y": 0.7,
+          "angle": -7
+        },
+        {
+          "text": "L+R mono",
+          "x": 0.84,
+          "y": 0.8,
+          "angle": 6
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        317
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
+    },
+    {
+      "raw": "raw/1.0/ipad/slices.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/2.png",
+      "shot_scale": 0.7,
+      "caption": "Chop a loop into\n[equal slices]",
+      "subline": "2 to 64, saved as numbered files.",
+      "stickers": [
+        {
+          "text": "Pro",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        },
+        {
+          "text": "No subscription",
+          "x": 0.24,
+          "y": 0.82,
+          "angle": -6
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        378
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
+    },
+    {
+      "raw": "raw/1.0/ipad/edit.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/3.png",
+      "shot_scale": 0.7,
+      "caption": "Trim, fade\nand [normalize]",
+      "subline": "The handles snap to a zero crossing.",
+      "stickers": [
+        {
+          "text": "Pro",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        378
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
+    },
+    {
+      "raw": "raw/1.0/ipad/chain.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/4.png",
+      "shot_scale": 0.7,
+      "caption": "Build a\n[sample chain]",
+      "subline": "Equal slots, for samplers that slice evenly.",
+      "stickers": [
+        {
+          "text": "Pro",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        349
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
+    },
+    {
+      "raw": "raw/1.0/ipad/batch.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/5.png",
+      "shot_scale": 0.7,
+      "caption": "Convert a\n[whole folder]",
+      "subline": "One preset for all, subfolders kept.",
+      "stickers": [
+        {
+          "text": "Pro",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        263
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
+    },
+    {
+      "raw": "raw/1.0/ipad/presets.png",
+      "slot": "ipad-13",
+      "out": "ipad-13/6.png",
+      "shot_scale": 0.7,
+      "caption": "Presets named\nby [format]",
+      "subline": "Or make your own, from 8 to 96 kHz.",
+      "stickers": [
+        {
+          "text": "Pro",
+          "x": 0.86,
+          "y": 0.62,
+          "angle": 7
+        }
+      ],
+      "callout": [
+        394,
+        204,
+        1276,
+        182
+      ],
+      "callout_scale": 1.9,
+      "callout_at": 0.22
     }
   ]
 }

@@ -3,8 +3,8 @@
 #
 #   appstore/capture.sh <simulator UDID> <ItsChoppedYo.app, a Debug build> <out dir> [screen ...]
 #
-# Makes the sample sounds (make_samples.py), puts them in the app's Documents/Screenshots, sets a
-# clean status bar, then starts the app once per screen with `-screenshots -screen <name>`
+# Sets US English and light mode, makes the sample sounds (make_samples.py), puts them in the app's
+# Documents/Screenshots, sets a clean status bar, then starts the app once per screen with `-screenshots -screen <name>`
 # (Screenshots.swift, Debug builds only) and saves <out dir>/<screen>.png.
 set -euo pipefail
 
@@ -15,6 +15,14 @@ bundle=com.iamjarl.itschoppedyo
 here=${0:A:h}
 
 xcrun simctl bootstatus "$dev" -b >/dev/null
+# The store page is English: US date and time in the status bar, light mode as in the app's own look.
+if [[ $(xcrun simctl spawn "$dev" defaults read -g AppleLocale 2>/dev/null) != en_US ]]; then
+  xcrun simctl spawn "$dev" defaults write -g AppleLanguages -array en-US
+  xcrun simctl spawn "$dev" defaults write -g AppleLocale -string en_US
+  xcrun simctl shutdown "$dev"
+  xcrun simctl bootstatus "$dev" -b >/dev/null
+fi
+xcrun simctl ui "$dev" appearance light
 xcrun simctl install "$dev" "$app"
 data=$(xcrun simctl get_app_container "$dev" "$bundle" data)
 rm -rf "$data/Documents/Screenshots"
