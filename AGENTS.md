@@ -112,7 +112,8 @@ preset, and the user's presets are kept on the phone in the same JSON as presets
 Record (`RecordView.swift` with `Recorder`, `Record.kt` with `RecordScreen`), records from the input
 the system uses into a 24-bit WAV, at most `Edit.maxRecordingSeconds`, and opens it on the file
 screen like any other file. On iOS, Pro is a one-time purchase, `com.iamjarl.itschoppedyo.pro`
-(`Store.swift`, StoreKit 2): the Pro sheet shows the App Store's price, buys and restores, and
+(`Store.swift`, StoreKit 2), with Family Sharing on (the owner, 2026-12-12; it cannot be turned off
+again): the Pro sheet shows the App Store's price, buys and restores, and
 `proUnlocked` is true only when the Apple account owns it, in every build, TestFlight's included
 (testers buy in the sandbox, free). A run from Xcode buys from `ios/App/Pro.storekit`, a local test
 store, and `ItsChoppedYoTests` runs the purchase against it (`xcodebuild test`, see `project.yml`).

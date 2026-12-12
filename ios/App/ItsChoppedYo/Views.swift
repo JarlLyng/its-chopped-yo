@@ -615,7 +615,7 @@ struct ProSheet: View {
         case .pending: return "Waiting for approval. Pro opens when the purchase is approved."
         case .failed(let message): return message
         case .idle, .buying:
-            return store.ownsPro ? nil : "Paid once, for this Apple account. Restore brings it back on a new phone."
+            return store.ownsPro ? nil : "Paid once, and shared with your family through Family Sharing. Restore brings it back on a new phone."
         }
     }
 }

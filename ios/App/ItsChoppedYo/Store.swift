@@ -3,7 +3,9 @@ import Observation
 import StoreKit
 
 /// The one purchase in the app: Pro, a one-time, non-consumable in-app purchase (the owner,
-/// 2026-12-04: free download, Pro paid for once, no subscription). StoreKit 2 keeps the purchase on
+/// 2026-12-04: free download, Pro paid for once, no subscription), shared through Family Sharing
+/// (the owner, 2026-12-12; it cannot be turned off again in App Store Connect). A family member's
+/// shared purchase is in `currentEntitlements` like one's own. StoreKit 2 keeps the purchase on
 /// the phone and in the user's Apple account; the app sends nothing anywhere about it.
 ///
 /// Every build asks StoreKit, App Review's and TestFlight's included, so a tester buys Pro in the
