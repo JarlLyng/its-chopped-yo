@@ -117,7 +117,10 @@ again): the Pro sheet shows the App Store's price, buys and restores, and
 `proUnlocked` is true only when the Apple account owns it, in every build, TestFlight's included
 (testers buy in the sandbox, free). A run from Xcode buys from `ios/App/Pro.storekit`, a local test
 store, and `ItsChoppedYoTests` runs the purchase against it (`xcodebuild test`, see `project.yml`).
-The product itself is made in App Store Connect only on the owner's yes, since its ID is permanent.
+The product exists in App Store Connect since 2026-12-12 (made on the owner's yes): non-consumable,
+Family Sharing on, every country, the base price in the hub, an English name and description, and the
+review screenshot (`store-assets/`, not committed). It is not submitted: Apple takes the first
+non-consumable only together with a new app version, so it goes with 1.0, on the owner's yes.
 On Android all six still open in debug builds and in builds for Play internal testing, made
 with `-PproTestUnlock=true` (`BuildConfig.PRO_TEST_UNLOCK`, version name `0.1-test`, Sentry
 environment `test`; the owner, 2026-12-05), since Play cannot tell an app which track installed it;
@@ -140,7 +143,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No purchase on Android yet: Play Billing is not wired, so Pro opens there only in debug builds and builds made with `proTestUnlock`. On iOS the purchase is built, but the product does not exist in App Store Connect until the owner makes it. Own presets
+- No purchase on Android yet: Play Billing is not wired, so Pro opens there only in debug builds and builds made with `proTestUnlock`. On iOS the purchase is built and the product exists in App Store Connect, but it is not submitted and not tried in the sandbox on a phone yet. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
