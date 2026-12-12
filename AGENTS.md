@@ -164,7 +164,8 @@ as in `specs/audio-processing.md` (v0.3):
 - No USB audio streaming. Writing straight to a sampler in USB disk mode is unbuilt and untested.
 
 ## Requirements
-- iOS 17+ and Android targetSdk 36, minSdk 29 (the owner, 2026-12-04).
+- iOS 17+ and Android targetSdk 36, minSdk 29 (the owner, 2026-12-04). iOS ships for iPhone and iPad
+  (the owner, 2026-12-12), and the first App Store version is 1.0 (`MARKETING_VERSION`).
 - Development: Xcode 27, Swift 6; JDK 17, Android SDK 37.1 (compileSdk 37.1; targetSdk stays 36), Gradle wrapper 9.9.2, AGP 9.5.3.
 
 ## Build & run
