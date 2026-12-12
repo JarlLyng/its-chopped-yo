@@ -39,7 +39,7 @@ struct SelfTestView: View {
             .disabled(running)
             .accessibilityIdentifier("selfTestButton")
 
-            Text("Converts every test file on this phone and checks that each result is exactly what the reference gives, byte for byte.")
+            Text("Converts every test file on this device and checks that each result is exactly what the reference gives, byte for byte.")
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
         }
     }
