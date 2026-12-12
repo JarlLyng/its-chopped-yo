@@ -44,7 +44,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 IAMJARL</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Records sound from the microphone so you can turn it into a sample. The recording stays on this phone.</string>
+	<string>Records sound from the microphone so you can turn it into a sample. The recording stays on this device.</string>
 	<key>SentryDSN</key>
 	<string>$(SENTRY_DSN)</string>
 	<key>UILaunchScreen</key>

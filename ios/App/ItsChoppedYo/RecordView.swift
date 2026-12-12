@@ -156,7 +156,7 @@ struct RecordView: View {
                 Text(error).font(.token(.sm)).foregroundStyle(DesignTokens.Palette.State.error)
             }
 
-            Text("Records sound from the microphone so you can turn it into a sample. The recording stays on this phone. When you stop, it opens like any other file.")
+            Text("Records sound from the microphone so you can turn it into a sample. The recording stays on this device. When you stop, it opens like any other file.")
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
         } bottom: {
             Button {

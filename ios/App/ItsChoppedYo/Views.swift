@@ -118,7 +118,7 @@ struct StartView: View {
                 ProKey(feature: .chain, sub: "Sample chains")
             }
 
-            Text("Everything happens on this phone.")
+            Text("Everything happens on this device.")
                 .font(.token(.xs))
                 .foregroundStyle(DesignTokens.Palette.Text.tertiary)
                 .frame(maxWidth: .infinity)
@@ -618,7 +618,7 @@ struct ProSheet: View {
         case .pending: return "Waiting for approval. Pro opens when the purchase is approved."
         case .failed(let message): return message
         case .idle, .buying:
-            return store.ownsPro ? nil : "Paid once, and shared with your family through Family Sharing. Restore brings it back on a new phone."
+            return store.ownsPro ? nil : "Paid once, and shared with your family through Family Sharing. Restore brings it back on a new iPhone or iPad."
         }
     }
 }
@@ -672,7 +672,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     Text("Privacy").font(.token(.base).weight(.semibold))
-                    Text("Everything happens on this phone. No account, no ads, no tracking.")
+                    Text("Everything happens on this device. No account, no ads, no tracking.")
                         .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.secondary)
                     if Telemetry.dsn != nil {
                         Text("If the app crashes, it sends an anonymous crash report so the bug can be fixed. Sample names and paths are left out.")

@@ -238,8 +238,9 @@ as in `specs/audio-processing.md` (v0.3):
   recipe (`PROJECT_STANDARDS.md`, "Privacy-first").
 - **Microphone, decided by the owner (2026-11-29):** asked for only when Record is tapped, with the
   text "Records sound from the microphone so you can turn it into a sample. The recording stays on
-  this phone." (`NSMicrophoneUsageDescription`; `RECORD_AUDIO` on Android). Recordings never leave
-  the phone, so the store privacy labels do not change; the privacy policy says the microphone is
+  this device." (`NSMicrophoneUsageDescription`; "this device" since 2026-12-13, the owner, for iPad;
+  Android's text still says "this phone"; `RECORD_AUDIO` on Android). Recordings never leave
+  the device, so the store privacy labels do not change; the privacy policy says the microphone is
   used only on the phone. Check that against Apple's and Google's definitions before submitting.
 - **Telemetry, decided by the owner:** anonymous crash reports only, with Sentry, on both platforms,
   from the first version users get. No feature counts. Built, and off until a build has a DSN:

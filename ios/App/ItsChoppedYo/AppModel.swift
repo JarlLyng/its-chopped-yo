@@ -48,7 +48,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
         case .record: return "From the microphone, into a 24-bit WAV."
         case .batch: return "A whole folder or many files in, one folder out, the same preset for all."
         case .chain: return "Several files joined in equal slots, for samplers that slice evenly."
-        case .customPreset: return "Your own sample rate, bit depth, channels and WAV or AIFF, saved on this phone."
+        case .customPreset: return "Your own sample rate, bit depth, channels and WAV or AIFF, saved on this device."
         case .trim: return "Cut the start and the end, snapped to a zero crossing."
         case .fade: return "Linear or equal power, in milliseconds."
         case .normalize: return "Set the peak to a fixed level."
