@@ -144,8 +144,14 @@ final class AppModel {
 
     /// The Pro purchase (Store.swift). Every build asks StoreKit, TestFlight's and App Review's too.
     let store = Store()
-    /// Whether the Pro tools open their screens: only when this Apple account owns Pro.
-    var proUnlocked: Bool { store.ownsPro }
+    /// Whether the Pro tools open their screens: only when this Apple account owns Pro. A debug
+    /// build started for App Store captures (Screenshots.swift) opens them too.
+    var proUnlocked: Bool {
+        #if DEBUG
+        if Screenshots.active { return true }
+        #endif
+        return store.ownsPro
+    }
 
     private var generation = 0
     private var player: AVAudioPlayer?

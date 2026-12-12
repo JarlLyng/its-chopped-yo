@@ -115,7 +115,8 @@ screen like any other file. On iOS, Pro is a one-time purchase, `com.iamjarl.its
 (`Store.swift`, StoreKit 2), with Family Sharing on (the owner, 2026-12-12; it cannot be turned off
 again): the Pro sheet shows the App Store's price, buys and restores, and
 `proUnlocked` is true only when the Apple account owns it, in every build, TestFlight's included
-(testers buy in the sandbox, free). A run from Xcode buys from `ios/App/Pro.storekit`, a local test
+(testers buy in the sandbox, free). The one exception is a Debug build started with `-screenshots`
+for App Store captures (`Screenshots.swift`, compiled into Debug builds only). A run from Xcode buys from `ios/App/Pro.storekit`, a local test
 store, and `ItsChoppedYoTests` runs the purchase against it (`xcodebuild test`, see `project.yml`).
 The product exists in App Store Connect since 2026-12-12 (made on the owner's yes): non-consumable,
 Family Sharing on, every country, the base price in the hub, an English name and description, and the
@@ -208,6 +209,10 @@ as in `specs/audio-processing.md` (v0.3):
   the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. Until the app has
   been set up and reviewed, Play calls it "com.iamjarl.itschoppedyo (unreviewed)", and the store page
   is found only through the "Download test app" link on the tester page (it carries an `ah=` key).
+- App Store screenshots (`appstore/README.md`): `appstore/capture.sh` puts sounds made by
+  `appstore/make_samples.py` in a simulator's app and starts a Debug build once per screen with
+  `-screenshots -screen <name>`; the hub's `tools/appstore_screenshots.py batch
+  appstore/manifest.json` turns the raw captures into posters in `appstore/<version>/`.
 - Both apps' self-test and both test suites run the same case runner: `ios/ChoppedSpecRunner` and
   `android/core/src/sharedTest`.
 - A change to the spec changes `tools/reference.py` and the testdata in the same commit; both

@@ -40,6 +40,9 @@ struct RootView: View {
             model.handlePicked(urls)
         }
         .onOpenURL { model.load($0) }
+        #if DEBUG
+        .task { Screenshots.prepare(model) }
+        #endif
         // Sheets sit outside the environment set above, so they get the model themselves.
         .sheet(item: $model.pro) { ProSheet(feature: $0).environment(model) }
         .sheet(isPresented: $model.proFromSettings) { ProSheet(feature: nil).environment(model) }
