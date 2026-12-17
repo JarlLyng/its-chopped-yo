@@ -330,13 +330,13 @@ private fun PanelHeader(label: String, title: String, back: (() -> Unit)?) {
 }
 
 /**
- * A Pro tool as a key: the Pro tag, a tap opens the Pro sheet (or the tool's screen in a debug
+ * A Pro tool as a key: the Pro tag while Pro is locked, a tap opens the Pro sheet (or the tool's screen in a debug
  * build), and the LED is lit while the tool is in use on the file.
  */
 @Composable
 private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, sub: String? = null) {
     Key(
-        modifier.semantics { contentDescription = "${feature.title}, part of Pro" },
+        modifier.semantics { contentDescription = if (model.proUnlocked) feature.title else "${feature.title}, part of Pro" },
         radius = if (sub == null) DesignTokens.Radius.md else DesignTokens.Radius.lg - 2.dp,
         onClick = { model.openTool(feature) },
     ) {
@@ -344,7 +344,7 @@ private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, sub
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Led(model.isActive(feature), if (sub == null) 8.dp else 10.dp)
                 Spacer(Modifier.weight(1f))
-                ProTag()
+                if (!model.proUnlocked) ProTag()
             }
             Column {
                 Text(
@@ -678,12 +678,12 @@ private fun PresetScreen(model: AppModel) {
                 .clip(RoundedCornerShape(DesignTokens.Radius.md))
                 .clickable(role = Role.Button) { model.openTool(ProFeature.CUSTOM_PRESET) }
                 .padding(horizontal = DesignTokens.Spacing.lg)
-                .semantics { contentDescription = "Make your own preset, part of Pro" },
+                .semantics { contentDescription = if (model.proUnlocked) "Make your own preset" else "Make your own preset, part of Pro" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md + 2.dp),
         ) {
             Text("+", style = ui(Size.lg), color = DesignTokens.Palette.Text.secondary)
             Text("Make your own preset", style = ui(Size.base), color = DesignTokens.Palette.Text.secondary, modifier = Modifier.weight(1f))
-            ProTag()
+            if (!model.proUnlocked) ProTag()
         }
     }
 }

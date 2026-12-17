@@ -127,7 +127,7 @@ struct StartView: View {
     }
 }
 
-/// A Pro tool as a key, always with the Pro tag: a tap opens the Pro sheet (or the tool's screen in a debug
+/// A Pro tool as a key, with the Pro tag until Pro is owned: a tap opens the Pro sheet (or the tool's screen in a debug
 /// or TestFlight build), and the LED is lit while the tool is in use on the file.
 struct ProKey: View {
     @Environment(AppModel.self) private var model
@@ -143,7 +143,7 @@ struct ProKey: View {
                 HStack {
                     LED(on: model.isActive(feature), size: sub == nil ? 8 : 10)
                     Spacer()
-                    ProTag()
+                    if model.showsProTags { ProTag() }
                 }
                 Spacer(minLength: 0)
                 Text(feature.key).font(.mono(sub == nil ? .xs : .sm)).tracking(1)
@@ -157,7 +157,7 @@ struct ProKey: View {
         }
         .buttonStyle(KeyStyle(radius: sub == nil ? DesignTokens.Radius.md : DesignTokens.Radius.lg - 2))
         .accessibilityLabel(feature.title)
-        .accessibilityHint("Part of Pro")
+        .accessibilityHint(model.showsProTags ? "Part of Pro" : "")
     }
 }
 
@@ -449,7 +449,7 @@ struct PresetListView: View {
                     Image(systemName: "plus")
                     Text("Make your own preset").font(.token(.base))
                     Spacer()
-                    ProTag()
+                    if model.showsProTags { ProTag() }
                 }
                 .foregroundStyle(DesignTokens.Palette.Text.secondary)
                 .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -458,7 +458,7 @@ struct PresetListView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Part of Pro")
+            .accessibilityHint(model.showsProTags ? "Part of Pro" : "")
         }
     }
 }
@@ -659,9 +659,9 @@ struct SettingsView: View {
             } label: {
                 HStack(spacing: DesignTokens.Spacing.md + 2) {
                     LED(on: model.proUnlocked)
-                    Text("Pro and restore purchase").font(.token(.base))
+                    Text(model.showsProTags ? "Pro and restore purchase" : "Pro, unlocked").font(.token(.base))
                     Spacer()
-                    ProTag()
+                    if model.showsProTags { ProTag() }
                 }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
                 .frame(minHeight: 56)

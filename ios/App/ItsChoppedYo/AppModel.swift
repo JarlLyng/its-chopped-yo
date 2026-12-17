@@ -152,6 +152,9 @@ final class AppModel {
         #endif
         return store.ownsPro
     }
+    /// Whether the Pro keys carry the PRO tag: until this Apple account owns Pro. A capture for the
+    /// App Store keeps the tags, so the store pictures show what is part of Pro.
+    var showsProTags: Bool { !store.ownsPro }
 
     private var generation = 0
     private var player: AVAudioPlayer?
