@@ -83,11 +83,11 @@ struct SilkLabel<Trailing: View>: View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Text(title).font(.mono(.xs)).tracking(1.5).foregroundStyle(DesignTokens.Palette.Text.tertiary)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Rectangle().fill(Panel.rule).frame(height: 1)
+                .accessibilityAddTraits(.isHeader)
+            Rectangle().fill(Panel.rule).frame(height: 1).accessibilityHidden(true)
+            // A trailing button (RESET, ALL, ADD, CLEAR) stays a button of its own for VoiceOver.
             trailing.lineLimit(1).minimumScaleFactor(0.6)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -123,6 +123,30 @@ extension View {
     func sideKey(width: CGFloat) -> some View { modifier(SideKeyWidth(width: width)) }
 }
 
+extension View {
+    /// A minus, value, plus row as one element for VoiceOver: it reads the label and the value,
+    /// and a swipe up or down does what plus or minus does. Nil means that way is at its end.
+    func adjustable(_ label: String, value: String, up: (() -> Void)?, down: (() -> Void)?) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: up?()
+                case .decrement: down?()
+                @unknown default: break
+                }
+            }
+    }
+
+    /// Reads a message aloud with VoiceOver when it appears, such as an error under a button.
+    func announces(_ message: String?) -> some View {
+        onChange(of: message) { _, new in
+            if let new { AccessibilityNotification.Announcement(new).post() }
+        }
+    }
+}
+
 struct LED: View {
     var on: Bool
     var size: CGFloat = 10
@@ -139,6 +163,7 @@ struct LED: View {
 struct ProTag: View {
     var body: some View {
         Text("PRO")
+            .accessibilityHidden(true)
             .font(.mono(.xs))
             .tracking(1)
             .padding(.horizontal, DesignTokens.Spacing.sm - 2)

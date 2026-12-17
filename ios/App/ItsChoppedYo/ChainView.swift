@@ -36,6 +36,7 @@ struct ChainView: View {
             }
             .buttonStyle(KeyStyle(selected: model.playing && model.playingChain, radius: DesignTokens.Radius.lg - 2))
             .disabled(model.chainOutput == nil)
+            .accessibilityLabel(model.playing && model.playingChain ? "Stop the chain" : "Play the chain")
 
             if let error = model.chainError {
                 Text(error).font(.token(.sm)).foregroundStyle(DesignTokens.Palette.State.error)
@@ -135,7 +136,13 @@ struct ChainView: View {
             .frame(height: 100)
             .accessibilityElement()
             .accessibilityLabel("\(model.chainFiles.count) files in \(model.chainSlotCount) slots")
-            .accessibilityHint(model.chainFiles.isEmpty ? "" : "Tap a slot to play its file")
+            .accessibilityActions {
+                ForEach(Array((model.chainOutput?.slices ?? []).indices), id: \.self) { k in
+                    Button("Play slot \(k + 1)" + (model.chainFiles.indices.contains(k) ? ", \(model.chainFiles[k].name)" : "")) {
+                        model.playSlot(k)
+                    }
+                }
+            }
             HStack {
                 if let o = model.chainOutput, let p = model.preset {
                     Text(Describe.outLine(o.audio, bits: p.bits, format: p.format))
@@ -232,5 +239,8 @@ struct ChainView: View {
             .disabled(steps.isEmpty || i == steps.count - 1)
             .accessibilityLabel("More slots")
         }
+        .adjustable("Slots", value: steps.isEmpty ? "No files" : "\(model.chainSlotCount)",
+                    up: !steps.isEmpty && i < steps.count - 1 ? { model.setChainSlots(steps[i + 1]) } : nil,
+                    down: !steps.isEmpty && i > 0 ? { model.setChainSlots(steps[i - 1]) } : nil)
     }
 }

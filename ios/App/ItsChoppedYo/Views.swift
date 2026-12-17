@@ -40,12 +40,23 @@ struct RootView: View {
             model.handlePicked(urls)
         }
         .onOpenURL { model.load($0) }
+        // Errors and a finished batch are read aloud with VoiceOver, wherever they show.
+        .announces(model.error)
+        .announces(model.chainError)
+        .announces(model.batch.error)
+        .announces(model.batch.finished ? batchDoneLine : nil)
         #if DEBUG
         .task { Screenshots.prepare(model) }
         #endif
         // Sheets sit outside the environment set above, so they get the model themselves.
         .sheet(item: $model.pro) { ProSheet(feature: $0).environment(model) }
         .sheet(isPresented: $model.proFromSettings) { ProSheet(feature: nil).environment(model) }
+    }
+
+    /// What a finished batch says aloud: "Done. 8 written, 2 skipped."
+    private var batchDoneLine: String {
+        let b = model.batch
+        return b.skipped.isEmpty ? "Done. \(b.written) written." : "Done. \(b.written) written, \(b.skipped.count) skipped."
     }
 }
 
@@ -182,6 +193,7 @@ struct PlayResultKey: View {
         }
         .buttonStyle(KeyStyle(selected: model.playing, radius: DesignTokens.Radius.lg - 2))
         .disabled(model.output == nil)
+        .accessibilityLabel(model.playing ? "Stop the result" : "Play the result")
     }
 }
 
@@ -228,6 +240,8 @@ struct FileView: View {
                 .font(.mono(.sm))
                 .accessibilityIdentifier("formatLine")
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(displaySentence)
 
             PlayResultKey()
 
@@ -281,6 +295,18 @@ struct FileView: View {
             defaultFilename: model.exportName
         ) { model.didSave($0) }
         .onDisappear { model.stop() }
+    }
+
+    /// The display in words for VoiceOver: "Input 44.1 kHz, stereo, 6.25 s, peak −4.4 dBFS. Output 48 kHz, 16-bit, mono, WAV."
+    private var displaySentence: String {
+        guard let file = model.file else { return "No file" }
+        var s = "Input \(Describe.summary(file.audio).replacingOccurrences(of: " · ", with: ", ")), peak \(Describe.peak(file.audio))."
+        if let o = model.output, let p = model.preset {
+            s += " Output \(Describe.rate(o.audio.sampleRate)), \(p.bits)-bit, \(Describe.channels(o.audio.channels.count)), \(p.format == .aiff ? "AIFF" : "WAV")."
+        } else if model.working {
+            s += " Converting."
+        }
+        return s
     }
 
     private var saveTitle: String {
