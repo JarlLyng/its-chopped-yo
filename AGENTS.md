@@ -22,8 +22,12 @@ must give the same bytes for the same input and settings.
 - **License:** [MIT](LICENSE), open source.
 - **Price:** free download, Pro as a one-time purchase (the owner, 2026-12-04; the amount is in the
   hub). No subscription, no ads.
-- **Status:** in development. The App Store record and the bundle ID `com.iamjarl.itschoppedyo` exist
-  (2026-12-04, pre-launch), and internal TestFlight builds come from Xcode Cloud. The Play app with
+- **Status:** iOS 1.0 is in App Review. The App Store record and the bundle ID
+  `com.iamjarl.itschoppedyo` exist (2026-12-04), and internal TestFlight builds come from Xcode
+  Cloud. The owner sent 1.0 (build 8, from `main` de93b3d) and Pro to App Review on 2026-12-17,
+  with manual release, so nothing goes live until the owner releases it. The app is free, in every
+  country but China mainland (it would need a security assessment and an AIGC declaration there),
+  and not offered on Apple silicon Macs or Apple Vision Pro, where it is untested. The Play app with
   the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with test builds on internal
   testing. Nothing is released to the public on either store.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
@@ -119,9 +123,10 @@ again): the Pro sheet shows the App Store's price, buys and restores, and
 for App Store captures (`Screenshots.swift`, compiled into Debug builds only). A run from Xcode buys from `ios/App/Pro.storekit`, a local test
 store, and `ItsChoppedYoTests` runs the purchase against it (`xcodebuild test`, see `project.yml`).
 The product exists in App Store Connect since 2026-12-12 (made on the owner's yes): non-consumable,
-Family Sharing on, every country, the base price in the hub, an English name and description, and the
-review screenshot (`store-assets/`, not committed). It is not submitted: Apple takes the first
-non-consumable only together with a new app version, so it goes with 1.0, on the owner's yes.
+Family Sharing on, every country but China mainland (as the app), the base price in the hub, an
+English name and description, and the review screenshot (`store-assets/`, not committed). Apple takes
+the first non-consumable only together with a new app version, so it went to App Review with 1.0
+(the owner, 2026-12-17).
 On Android all six still open in debug builds and in builds for Play internal testing, made
 with `-PproTestUnlock=true` (`BuildConfig.PRO_TEST_UNLOCK`, version name `0.1-test`, Sentry
 environment `test`; the owner, 2026-12-05), since Play cannot tell an app which track installed it;
@@ -144,7 +149,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No purchase on Android yet: Play Billing is not wired, so Pro opens there only in debug builds and builds made with `proTestUnlock`. On iOS the purchase is built and the product exists in App Store Connect, but it is not submitted and not tried in the sandbox on a phone yet. Own presets
+- No purchase on Android yet: Play Billing is not wired, so Pro opens there only in debug builds and builds made with `proTestUnlock`. On iOS the purchase is built, and the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
