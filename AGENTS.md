@@ -28,8 +28,8 @@ must give the same bytes for the same input and settings.
   with manual release, so nothing goes live until the owner releases it. The app is free, in every
   country but China mainland (it would need a security assessment and an AIGC declaration there),
   and not offered on Apple silicon Macs or Apple Vision Pro, where it is untested. The Play app with
-  the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with test builds on internal
-  testing. Nothing is released to the public on either store.
+  the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with 1.0 (2) on internal testing
+  since 2026-12-17. Nothing is released to the public on either store.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
 
 ## Boundaries: work only in this repo
@@ -134,7 +134,11 @@ buys as a license tester; a purchase is acknowledged, a pending one opens nothin
 Play is asked again each time the app comes to the front. Debug builds still open Pro without a
 purchase, since an emulator usually has no Google account. The Pro test unlock of 2026-12-05
 (`proTestUnlock`) is gone with it, so a release bundle can go from internal testing to production
-as it is. The Play product is not made yet, and Play Billing is untried on a phone. The rules that turn a gesture or a key into frames, and the slice file names,
+as it is. The Play product exists since 2026-12-17 (made through the Play API on the owner's yes):
+one-time, purchase option `buy`, the hub's base price converted by Google to every region Play
+offers, and new regions on. The owner's Gmail is a license tester (the "IAMJARL testers" list,
+which Play applies to every app on the account), and the owner bought Pro on the Galaxy with 1.0 (2)
+from internal testing the same day. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
@@ -151,7 +155,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro product on Google Play yet: the Android purchase is built, but the product is not made in Play Console and nothing has been bought on a phone. On iOS the purchase is built, and the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
+- No Pro on sale yet on either store: on Google Play the product exists and the owner has bought it as a license tester, but the app is only on internal testing. On iOS the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
@@ -212,7 +216,8 @@ as in `specs/audio-processing.md` (v0.3):
   Signing holds the app signing key. Uploads go through the Play API with the hub's keyless
   `play-publisher` service account, which has access to this app. The Play app exists since
   2026-12-05 (the owner). The first bundle, 0.1-test (1), went to internal testing on 2026-12-05, on
-  the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. Until the app has
+  the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. 1.0 (2), with Play
+  Billing, replaced it on 2026-12-17 (the owner's yes). Until the app has
   been set up and reviewed, Play calls it "com.iamjarl.itschoppedyo (unreviewed)", and the store page
   is found only through the "Download test app" link on the tester page (it carries an `ah=` key).
 - App Store screenshots (`appstore/README.md`): `appstore/capture.sh` puts sounds made by
