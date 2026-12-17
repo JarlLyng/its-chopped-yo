@@ -92,7 +92,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -301,11 +303,21 @@ private fun OneLine(text: String, style: TextStyle, color: Color = DesignTokens.
 private fun DisplayLine(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
     FlowRow(
         modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = SpaceBetweenWithGap,
         verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+/**
+ * Space between, with at least a small gap: without it two values that just fit end up touching
+ * ("0.00SEND 6.25S" on a narrow phone at large font sizes). FlowRow wraps on this spacing too.
+ */
+private val SpaceBetweenWithGap = object : Arrangement.Horizontal {
+    override val spacing: Dp = DesignTokens.Spacing.sm
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
+        with(Arrangement.SpaceBetween) { arrange(totalSize, sizes, layoutDirection, outPositions) }
 }
 
 /** Keys in rows of [columns], each the same width; a short last row keeps that width. */
@@ -1299,19 +1311,16 @@ private fun Editor(model: AppModel, file: LoadedFile) {
     }
 
     SilkLabel("NORMALIZE")
-    (listOf<Double?>(null) + Edit.normalizeSteps).chunked(4).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            row.forEach { db ->
-                val on = edit.normalizeDb == db
-                Key(
-                    Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = db?.let { "${Edit.dbLabel(it)} dBFS" } ?: "Off" },
-                    selected = on, onClick = { model.updateEdit(model.edit.copy(normalizeDb = db)) },
-                ) {
-                    Column(Modifier.padding(DesignTokens.Spacing.sm), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
-                        Led(on, 8.dp)
-                        Text(db?.let { Edit.dbLabel(it) } ?: "OFF", style = mono(Size.sm, 0.02f))
-                    }
-                }
+    // Four in a row, two at large font sizes, so "-0.1" is not broken across lines.
+    KeyRows(listOf<Double?>(null) + Edit.normalizeSteps, if (largeText()) 2 else 4) { db ->
+        val on = edit.normalizeDb == db
+        Key(
+            Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = db?.let { "${Edit.dbLabel(it)} dBFS" } ?: "Off" },
+            selected = on, onClick = { model.updateEdit(model.edit.copy(normalizeDb = db)) },
+        ) {
+            Column(Modifier.padding(DesignTokens.Spacing.sm), verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
+                Led(on, 8.dp)
+                OneLine(db?.let { Edit.dbLabel(it) } ?: "OFF", mono(Size.sm, 0.02f))
             }
         }
     }
