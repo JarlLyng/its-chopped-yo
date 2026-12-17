@@ -20,7 +20,7 @@ struct EditView: View {
             PanelHeader(label: "EDIT", title: model.file?.name ?? "") { model.path.removeLast() }
             if let file = model.file { editor(file) }
         } bottom: {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            BottomBar {
                 Button {
                     model.path.removeLast()
                 } label: {
@@ -34,7 +34,7 @@ struct EditView: View {
                 }
                 .buttonStyle(KeyStyle(radius: DesignTokens.Radius.lg))
                 .disabled(model.edit.isEmpty)
-                .frame(maxWidth: 140)
+                .sideKey(width: 140)
             }
         }
         .onDisappear { model.stop() }

@@ -53,7 +53,7 @@ struct SliceView: View {
                 Text(error).font(.token(.sm)).foregroundStyle(DesignTokens.Palette.State.error)
             }
         } bottom: {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            BottomBar {
                 Button {
                     model.stop()
                     model.path.removeLast()
@@ -69,7 +69,7 @@ struct SliceView: View {
                 }
                 .buttonStyle(KeyStyle(radius: DesignTokens.Radius.lg))
                 .disabled(model.sliceCount == nil)
-                .frame(maxWidth: 140)
+                .sideKey(width: 140)
             }
         }
         .onDisappear { model.stop() }

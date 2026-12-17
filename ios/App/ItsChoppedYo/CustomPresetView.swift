@@ -90,7 +90,7 @@ struct CustomPresetView: View {
         Button(action: action) {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 LED(on: on, size: 8)
-                Text(title).font(.mono(.sm)).tracking(1).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.mono(.sm)).tracking(1).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, DesignTokens.Spacing.md)
