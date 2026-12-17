@@ -50,6 +50,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // A purchase that went through, or a refund, while the app was in the background.
+        state.model.store.refreshNow()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
@@ -73,6 +79,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         model.stop()
+        model.store.close()
     }
 }
 

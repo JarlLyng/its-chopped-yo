@@ -72,7 +72,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Tests on the JVM (every case in testdata/cases.json)
-        run: ./gradlew :core:testDebugUnitTest --console=plain
+      - name: Tests on the JVM (every case in testdata/cases.json, and the app's own)
+        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --console=plain
       - name: NDK build of the Android library, and the Android app (debug, and release with lint)
         run: ./gradlew :core:assembleDebug :app:assembleDebug :app:assembleRelease --console=plain

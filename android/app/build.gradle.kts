@@ -18,15 +18,11 @@ android {
         applicationId = "com.iamjarl.itschoppedyo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        // A build for Play internal testing passes -PproTestUnlock=true, which opens the Pro tools
-        // until purchases exist (as TestFlight does on iOS) and puts "-test" after the version name,
-        // so the bundle is easy to tell apart in Play Console. Play cannot tell the app which track
-        // installed it, so the flag is the only way. Never promote such a bundle to production:
-        // build a new one without the flag (AGENTS.md).
-        val proTestUnlock = providers.gradleProperty("proTestUnlock").orElse("false").get().trim() == "true"
-        versionName = if (proTestUnlock) "0.1-test" else "0.1"
-        buildConfigField("boolean", "PRO_TEST_UNLOCK", proTestUnlock.toString())
+        // One more for every bundle sent to Play: 1 was 0.1-test on internal testing (2026-12-05).
+        versionCode = 2
+        // The same first version as on iOS. Pro is bought through Google Play in every release
+        // build (Store.kt), so one bundle serves internal testing and, later, production.
+        versionName = "1.0"
         // The Sentry DSN, empty unless a tester build passes -PsentryDsn=... (or sets it in
         // ~/.gradle/gradle.properties, never in this repo). Empty means Sentry never starts.
         val sentryDsn = providers.gradleProperty("sentryDsn").orElse("").get().trim()
@@ -85,8 +81,12 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.core:core-ktx:1.16.0")
+    // The Pro purchase (Store.kt): one one-time product, bought and restored through Google Play.
+    implementation("com.android.billingclient:billing-ktx:9.2.1")
     // Anonymous crash reports (Telemetry.kt). Pinned: check the anonymity again at every upgrade.
     implementation("io.sentry:sentry-android-core:8.64.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 val copyTestdataAssets = tasks.register<Sync>("copyTestdataAssets") {
