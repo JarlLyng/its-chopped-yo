@@ -82,8 +82,9 @@ struct SilkLabel<Trailing: View>: View {
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Text(title).font(.mono(.xs)).tracking(1.5).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                .lineLimit(1).minimumScaleFactor(0.6)
             Rectangle().fill(Panel.rule).frame(height: 1)
-            trailing
+            trailing.lineLimit(1).minimumScaleFactor(0.6)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -92,6 +93,34 @@ struct SilkLabel<Trailing: View>: View {
 
 extension SilkLabel where Trailing == EmptyView {
     init(_ title: String) { self.title = title; self.trailing = EmptyView() }
+}
+
+/// The buttons under a screen: side by side, and stacked once the text is at an accessibility size,
+/// so a long label never breaks letter by letter.
+struct BottomBar<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
+        layout { content }
+    }
+}
+
+/// The narrower key beside the pad in a bottom bar, full width once the bar is stacked.
+struct SideKeyWidth: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var width: CGFloat
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : width)
+    }
+}
+
+extension View {
+    func sideKey(width: CGFloat) -> some View { modifier(SideKeyWidth(width: width)) }
 }
 
 struct LED: View {

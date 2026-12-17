@@ -244,7 +244,7 @@ struct BatchView: View {
         } label: {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 Image(systemName: icon)
-                Text(key).font(.mono(.sm)).tracking(1)
+                Text(key).font(.mono(.sm)).tracking(1).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, DesignTokens.Spacing.md)

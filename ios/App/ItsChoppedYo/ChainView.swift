@@ -85,7 +85,7 @@ struct ChainView: View {
                 ForEach(model.presets) { PresetKey(preset: $0) }
             }
         } bottom: {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            BottomBar {
                 Button {
                     exporting = true
                 } label: {
@@ -95,7 +95,7 @@ struct ChainView: View {
                 }
                 .buttonStyle(PadStyle())
                 .disabled(model.chainOutput == nil)
-                ShareKey(urls: model.chainOutput.map { [$0.url] } ?? []).frame(maxWidth: 120)
+                ShareKey(urls: model.chainOutput.map { [$0.url] } ?? []).sideKey(width: 120)
             }
         }
         .fileExporter(

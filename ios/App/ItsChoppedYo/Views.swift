@@ -148,7 +148,8 @@ struct ProKey: View {
                 Spacer(minLength: 0)
                 Text(feature.key).font(.mono(sub == nil ? .xs : .sm)).tracking(1)
                 if let sub {
-                    Text(sub).font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary).lineLimit(1)
+                    Text(sub).font(.token(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
             .padding(DesignTokens.Spacing.sm + 2)
@@ -259,7 +260,7 @@ struct FileView: View {
                 ProKey(feature: .slices, height: 56)
             }
         } bottom: {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            BottomBar {
                 Button {
                     exporting = true
                 } label: {
@@ -270,7 +271,7 @@ struct FileView: View {
                 .buttonStyle(PadStyle())
                 .disabled(model.output == nil)
                 .accessibilityIdentifier("saveButton")
-                ShareKey(urls: model.shareURLs).frame(maxWidth: 120)
+                ShareKey(urls: model.shareURLs).sideKey(width: 120)
             }
         }
         .fileExporter(
@@ -303,6 +304,7 @@ struct ShareKey: View {
             ShareLink(items: urls) {
                 Label("Share", systemImage: "square.and.arrow.up")
                     .font(.token(.base).weight(.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity, minHeight: 64)
             }
             .buttonStyle(KeyStyle(radius: DesignTokens.Radius.lg))
@@ -325,7 +327,7 @@ struct PresetKey: View {
                 Text(Describe.shortRate(preset.sampleRate)).font(.mono(.base))
                 Text("\(preset.bits) · \(Describe.shortChannels(preset.channels))")
                     .font(.mono(.xs)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
             .padding(DesignTokens.Spacing.sm)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
@@ -500,7 +502,7 @@ struct SavedView: View {
                  : "Put the file on your sampler the way its manual says: a card, USB or the maker's transfer app.")
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.secondary)
         } bottom: {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            BottomBar {
                 Button {
                     model.newFile()
                     model.importTarget = .file
@@ -511,7 +513,7 @@ struct SavedView: View {
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
                 .buttonStyle(PadStyle())
-                ShareKey(urls: model.savedShareURLs).frame(maxWidth: 120)
+                ShareKey(urls: model.savedShareURLs).sideKey(width: 120)
             }
         }
     }
