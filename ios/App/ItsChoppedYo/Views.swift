@@ -300,7 +300,8 @@ struct FileView: View {
     /// The display in words for VoiceOver: "Input 44.1 kHz, stereo, 6.25 s, peak −4.4 dBFS. Output 48 kHz, 16-bit, mono, WAV."
     private var displaySentence: String {
         guard let file = model.file else { return "No file" }
-        var s = "Input \(Describe.summary(file.audio).replacingOccurrences(of: " · ", with: ", ")), peak \(Describe.peak(file.audio))."
+        // Describe.peak says "peak -4.4 dBFS" (or "silent") itself.
+        var s = "Input \(Describe.summary(file.audio).replacingOccurrences(of: " · ", with: ", ")), \(Describe.peak(file.audio))."
         if let o = model.output, let p = model.preset {
             s += " Output \(Describe.rate(o.audio.sampleRate)), \(p.bits)-bit, \(Describe.channels(o.audio.channels.count)), \(p.format == .aiff ? "AIFF" : "WAV")."
         } else if model.working {

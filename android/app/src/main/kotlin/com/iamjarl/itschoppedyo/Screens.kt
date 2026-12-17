@@ -18,6 +18,20 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -180,6 +194,14 @@ fun AppScreens(model: AppModel) {
         Screen.SELF_TEST -> SelfTestScreen(model)
     }
 
+    // Errors and a finished batch are read aloud with TalkBack, wherever they show.
+    val batch = model.batch
+    Announcer(
+        model.error ?: model.chainError ?: batch.error ?: model.recorder.error
+            ?: (model.store.status as? Store.Status.Failed)?.message
+            ?: if (batch.finished) batchDoneLine(batch) else null,
+    )
+
     if (model.pro != null || model.proFromSettings) {
         val feature = model.pro
         ModalBottomSheet(
@@ -196,24 +218,39 @@ fun AppScreens(model: AppModel) {
 
 // ---- Building blocks
 
+/**
+ * True at the largest font sizes (150 % and up in the system's settings). Keys then sit in fewer
+ * columns and the bar under a screen stacks, as iOS does at the accessibility sizes.
+ */
+@Composable
+private fun largeText() = LocalDensity.current.fontScale >= 1.5f
+
+/** The keys in the bar under a screen: side by side, or one above the other at [largeText]. */
+private class BarScope(private val row: RowScope?) {
+    /** The key's share of the bar's width side by side; the whole width when stacked. */
+    fun Modifier.share(weight: Float): Modifier = row?.run { this@share.weight(weight) } ?: this.fillMaxWidth()
+}
+
 /** A screen of the app: the panel background, a scrolling column, an optional bar at the bottom. */
 @Composable
-private fun PanelScreen(bottom: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelScreen(bottom: (@Composable BarScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val stacked = largeText()
     Scaffold(
         containerColor = DesignTokens.Palette.Background.app,
         contentColor = DesignTokens.Palette.Text.primary,
         bottomBar = {
             if (bottom != null) {
-                Row(
-                    // Above the system's navigation bar: three-button navigation is tall (seen on a
-                    // Galaxy), gesture navigation is a thin line.
-                    Modifier.fillMaxWidth().background(DesignTokens.Palette.Background.app)
-                        .navigationBarsPadding()
-                        .padding(horizontal = DesignTokens.Spacing.xl, vertical = DesignTokens.Spacing.sm)
-                        .padding(bottom = DesignTokens.Spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
-                    content = bottom,
-                )
+                // Above the system's navigation bar: three-button navigation is tall (seen on a
+                // Galaxy), gesture navigation is a thin line.
+                val bar = Modifier.fillMaxWidth().background(DesignTokens.Palette.Background.app)
+                    .navigationBarsPadding()
+                    .padding(horizontal = DesignTokens.Spacing.xl, vertical = DesignTokens.Spacing.sm)
+                    .padding(bottom = DesignTokens.Spacing.sm)
+                if (stacked) {
+                    Column(bar, verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) { BarScope(null).bottom() }
+                } else {
+                    Row(bar, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) { BarScope(this).bottom() }
+                }
             }
         },
     ) { padding ->
@@ -226,18 +263,106 @@ private fun PanelScreen(bottom: (@Composable RowScope.() -> Unit)? = null, conte
     }
 }
 
-/** The small printed label over a group, with a line after it. */
+/**
+ * The small printed label over a group, with a line after it. The title is a heading on its own; a
+ * trailing button (RESET, ALL, ADD, CLEAR) stays a button of its own for TalkBack.
+ */
 @Composable
 private fun SilkLabel(title: String, trailing: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().semantics { heading() },
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
     ) {
-        Text(title, style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.tertiary)
+        OneLine(title, mono(Size.xs, 0.14f), DesignTokens.Palette.Text.tertiary, Modifier.semantics { heading() })
         Box(Modifier.weight(1f).height(1.dp).background(Panel.rule))
         trailing()
     }
+}
+
+/**
+ * A short label on one line: it shrinks a little instead of breaking, like iOS's
+ * minimumScaleFactor, and is cut with an ellipsis only past that.
+ */
+@Composable
+private fun OneLine(text: String, style: TextStyle, color: Color = DesignTokens.Palette.Text.primary, modifier: Modifier = Modifier, minScale: Float = 0.75f) {
+    BasicText(
+        text, modifier, style.copy(color = color), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * minScale, maxFontSize = style.fontSize),
+    )
+}
+
+/**
+ * A line on the display with something at each end. When both do not fit, as at the largest font
+ * sizes, the right one moves to the next line instead of being squeezed letter by letter.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DisplayLine(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** Keys in rows of [columns], each the same width; a short last row keeps that width. */
+@Composable
+private fun <T> KeyRows(items: List<T>, columns: Int, spacing: Dp = DesignTokens.Spacing.sm, key: @Composable RowScope.(T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        items.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                row.forEach { key(it) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * Minus, a value and plus as one element for TalkBack, like iOS's adjustable: it reads the label
+ * and the value, and adjusting it (as a slider: the volume keys, or TalkBack's adjust gesture) does
+ * what plus or minus does. Null means that way is at its end. Its keys are not read on their own.
+ *
+ * It is a slider of three points to TalkBack, the middle one while both ways are open, so a step up
+ * or down is one call to [up] or [down] whatever the value is; [value] is what is read.
+ */
+private fun Modifier.adjustable(label: String, value: String, up: (() -> Unit)?, down: (() -> Unit)?) =
+    clearAndSetSemantics {
+        contentDescription = label
+        stateDescription = value
+        progressBarRangeInfo = ProgressBarRangeInfo(if (down == null) 0f else if (up == null) 2f else 1f, 0f..2f, steps = 1)
+        setProgress { target ->
+            val now = if (down == null) 0f else if (up == null) 2f else 1f
+            when {
+                target > now && up != null -> { up(); true }
+                target < now && down != null -> { down(); true }
+                else -> false
+            }
+        }
+    }
+
+/**
+ * Reads [message] aloud with TalkBack when it appears or changes, such as an error under a button
+ * or a finished batch, like iOS's announcement. A live region of one point that holds the message
+ * for a few seconds and is empty otherwise, so TalkBack does not stop on it while reading a screen.
+ */
+@Composable
+private fun Announcer(message: String?) {
+    var spoken by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            spoken = message
+            delay(4000)
+            spoken = null
+        }
+    }
+    Box(Modifier.size(1.dp).semantics {
+        liveRegion = LiveRegionMode.Polite
+        spoken?.let { contentDescription = it }
+    })
 }
 
 @Composable
@@ -302,12 +427,28 @@ private fun Pad(modifier: Modifier = Modifier, enabled: Boolean = true, onClick:
     )
 }
 
+/**
+ * The words on a key in the bar under a screen, in the middle. The pad's words wrap at the largest
+ * font sizes rather than being cut; a side key's short word (Share, Off) stays on one line and
+ * shrinks a little, as on iOS.
+ */
+@Composable
+private fun BoxScope.BarLabel(text: String, primary: Boolean = true, big: Boolean = primary) {
+    val style = if (big) ui(Size.lg, FontWeight.Bold) else ui(Size.base, FontWeight.SemiBold)
+    val place = Modifier.align(Alignment.Center).padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm)
+    if (primary) {
+        Text(text, style = style, color = DesignTokens.Palette.onPrimary, textAlign = TextAlign.Center, modifier = place)
+    } else {
+        OneLine(text, style, modifier = place, minScale = 0.7f)
+    }
+}
+
 /** The display: always dark, values in the monospaced face. */
 @Composable
-private fun DisplayPanel(content: @Composable ColumnScope.() -> Unit) {
+private fun DisplayPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(DesignTokens.Radius.lg)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Panel.display).border(1.dp, Panel.displayBorder, shape)
+        modifier.fillMaxWidth().clip(shape).background(Panel.display).border(1.dp, Panel.displayBorder, shape)
             .padding(DesignTokens.Spacing.md + 2.dp),
         verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
         content = content,
@@ -335,24 +476,28 @@ private fun PanelHeader(label: String, title: String, back: (() -> Unit)?) {
  * build), and the LED is lit while the tool is in use on the file.
  */
 @Composable
-private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, sub: String? = null) {
+private fun ProKey(model: AppModel, feature: ProFeature, modifier: Modifier, minHeight: Dp, sub: String? = null) {
     Key(
         modifier.semantics { contentDescription = if (model.proUnlocked) feature.title else "${feature.title}, part of Pro" },
         radius = if (sub == null) DesignTokens.Radius.md else DesignTokens.Radius.lg - 2.dp,
         onClick = { model.openTool(feature) },
     ) {
-        Column(Modifier.padding(DesignTokens.Spacing.sm + 2.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        // At least minHeight, and taller when the text needs it (large font sizes).
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = minHeight).padding(DesignTokens.Spacing.sm + 2.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Led(model.isActive(feature), if (sub == null) 8.dp else 10.dp)
                 Spacer(Modifier.weight(1f))
                 if (!model.proUnlocked) ProTag()
             }
             Column {
-                Text(
-                    feature.key, style = mono(if (sub == null) Size.xs else Size.sm, 0.08f),
-                    color = if (sub == null) DesignTokens.Palette.Text.secondary else DesignTokens.Palette.Text.primary,
+                OneLine(
+                    feature.key, mono(if (sub == null) Size.xs else Size.sm, 0.08f),
+                    if (sub == null) DesignTokens.Palette.Text.secondary else DesignTokens.Palette.Text.primary,
                 )
-                if (sub != null) Text(sub, style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary, maxLines = 1)
+                if (sub != null) OneLine(sub, ui(Size.xs), DesignTokens.Palette.Text.tertiary)
             }
         }
     }
@@ -407,9 +552,8 @@ private fun StartScreen(model: AppModel, doImport: () -> Unit) {
         }
 
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text("READY", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 Text("WAV · AIFF IN", style = mono(Size.xs), color = Panel.displayText3)
             }
             Box(Modifier.padding(vertical = DesignTokens.Spacing.lg).fillMaxWidth().height(2.dp).background(Panel.displayDim))
@@ -437,10 +581,11 @@ private fun StartScreen(model: AppModel, doImport: () -> Unit) {
         if (model.file == null) model.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
 
         SilkLabel("MORE")
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm + 2.dp)) {
-            ProKey(model, ProFeature.RECORD, Modifier.weight(1f).height(104.dp), "Record")
-            ProKey(model, ProFeature.BATCH, Modifier.weight(1f).height(104.dp), "A whole folder")
-            ProKey(model, ProFeature.CHAIN, Modifier.weight(1f).height(104.dp), "Sample chains")
+        // Three in a row; one per row at the largest font sizes, where the words would not fit.
+        val more = listOf(ProFeature.RECORD to "Record", ProFeature.BATCH to "A whole folder", ProFeature.CHAIN to "Sample chains")
+        val large = largeText()
+        KeyRows(more, if (large) 1 else 3, DesignTokens.Spacing.sm + 2.dp) { (feature, sub) ->
+            ProKey(model, feature, Modifier.weight(1f), minHeight = if (large) 64.dp else 104.dp, sub = sub)
         }
 
         Text(
@@ -463,33 +608,28 @@ private fun FileScreen(model: AppModel) {
     val sliceCount = output?.slices?.size ?: 0
 
     PanelScreen(bottom = {
-        Pad(Modifier.weight(2f).height(64.dp), enabled = output != null, onClick = {
+        Pad(Modifier.share(2f).heightIn(min = 64.dp), enabled = output != null, onClick = {
             when {
                 output == null -> {}
                 sliceCount > 0 -> folderPicker.launch(null)
                 else -> saver.launch(model.exportMime to output.file.name)
             }
         }) {
-            Text(
-                if (sliceCount > 0) "Save $sliceCount slices" else "Save to a folder",
-                style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary,
-                modifier = Modifier.align(Alignment.Center),
-            )
+            BarLabel(if (sliceCount > 0) "Save $sliceCount slices" else "Save to a folder")
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
+            Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
             onClick = { output?.let { share(context, it) } },
         ) {
-            Text("Share", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            BarLabel("Share", primary = false)
         }
     }) {
         PanelHeader("FILE", output?.file?.name ?: file?.name ?: "") { model.back() }
 
-        DisplayPanel {
+        DisplayPanel(Modifier.clearAndSetSemantics { contentDescription = displaySentence(model) }) {
             if (file != null) {
-                Row(Modifier.fillMaxWidth()) {
+                DisplayLine {
                     Text(Describe.inLine(file.audio), style = mono(Size.xs), color = Panel.displayText)
-                    Spacer(Modifier.weight(1f))
                     Text(Describe.shortPeak(file.audio), style = mono(Size.xs), color = Panel.displayText)
                 }
             }
@@ -497,14 +637,13 @@ private fun FileScreen(model: AppModel) {
                 WaveformDisplay(output?.waveform ?: emptyList(), model.playing, sliceMarks(output)) { model.progress() }
                 if (model.working) CircularProgressIndicator(color = Panel.displayText)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DisplayLine {
                 if (output != null && preset != null) {
                     Text(
                         Describe.outLine(output.audio, preset.bits, preset.format), style = mono(Size.sm), color = Panel.displayInk,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Panel.displayText)
                             .padding(horizontal = DesignTokens.Spacing.sm, vertical = 2.dp),
                     )
-                    Spacer(Modifier.weight(1f))
                     Text(Describe.shortDuration(output.audio.frameCount, output.audio.sampleRate), style = mono(Size.sm), color = Panel.displayText2)
                 } else {
                     Text(" ", style = mono(Size.sm))
@@ -517,24 +656,43 @@ private fun FileScreen(model: AppModel) {
         model.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
 
         SilkLabel("FORMAT") {
-            Text(
-                "ALL ›", style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.secondary,
-                modifier = Modifier.clickable(role = Role.Button) { model.push(Screen.PRESETS) }
+            OneLine(
+                "ALL ›", mono(Size.xs, 0.14f), DesignTokens.Palette.Text.secondary,
+                Modifier.clickable(role = Role.Button) { model.push(Screen.PRESETS) }
                     .padding(vertical = DesignTokens.Spacing.md)
                     .semantics { contentDescription = "All presets" },
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
-        }
+        PresetKeys(model)
 
         SilkLabel("EDIT")
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE, ProFeature.SLICES).forEach {
-                ProKey(model, it, Modifier.weight(1f).height(56.dp))
-            }
+        KeyRows(listOf(ProFeature.TRIM, ProFeature.FADE, ProFeature.NORMALIZE, ProFeature.SLICES), if (largeText()) 2 else 4) {
+            ProKey(model, it, Modifier.weight(1f), minHeight = 56.dp)
         }
     }
+}
+
+/**
+ * The file screen's display in words for TalkBack: "Input 44.1 kHz, stereo, 6.25 s, peak -4.4 dBFS.
+ * Output 48 kHz, 16-bit, mono, WAV." The same sentence as iOS.
+ */
+private fun displaySentence(model: AppModel): String {
+    val file = model.file ?: return "No file"
+    var s = "Input ${Describe.summary(file.audio).replace(" · ", ", ")}, ${Describe.peak(file.audio)}."
+    val o = model.output
+    val p = model.preset
+    if (o != null && p != null) {
+        s += " Output ${Describe.rate(o.audio.sampleRate)}, ${p.bits}-bit, ${Describe.channels(o.audio.channels.size)}, ${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"}."
+    } else if (model.working) {
+        s += " Converting."
+    }
+    return s
+}
+
+/** The built-in presets as keys: four in a row, two at [largeText]. */
+@Composable
+private fun PresetKeys(model: AppModel) {
+    KeyRows(model.presets, if (largeText()) 2 else 4) { p -> PresetKey(model, p, Modifier.weight(1f)) }
 }
 
 @Composable
@@ -695,24 +853,20 @@ private fun PresetScreen(model: AppModel) {
 private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
     val context = LocalContext.current
     PanelScreen(bottom = {
-        Pad(Modifier.weight(2f).height(64.dp), onClick = { model.newFile(); doImport() }) {
-            Text(
-                "New file", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary,
-                modifier = Modifier.align(Alignment.Center),
-            )
+        Pad(Modifier.share(2f).heightIn(min = 64.dp), onClick = { model.newFile(); doImport() }) {
+            BarLabel("New file")
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = model.savedShareFiles.isNotEmpty(),
+            Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, enabled = model.savedShareFiles.isNotEmpty(),
             onClick = { shareFiles(context, model.savedShareFiles) },
         ) {
-            Text("Share", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            BarLabel("Share", primary = false)
         }
     }) {
         PanelHeader("FILE", model.saved ?: "") { model.back() }
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text("WRITE", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 Text("OK", style = mono(Size.xs), color = Panel.displayText3)
             }
             Spacer(Modifier.height(DesignTokens.Spacing.xxl))
@@ -763,7 +917,7 @@ private fun ProSheet(model: AppModel, feature: ProFeature?) {
             )
         }
         SilkLabel("PRO ADDS")
-        ProFeature.entries.chunked(2).forEach { pair ->
+        ProFeature.entries.chunked(if (largeText()) 1 else 2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
                 pair.forEach { f ->
                     val shape = RoundedCornerShape(DesignTokens.Radius.md)
@@ -784,21 +938,18 @@ private fun ProSheet(model: AppModel, feature: ProFeature?) {
         }
         if (store.ownsPro) {
             Pad(
-                Modifier.fillMaxWidth().height(64.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 onClick = {
                     model.pro = null
                     model.proFromSettings = false
                     if (feature != null) model.openTool(feature)
                 },
             ) {
-                Text(
-                    if (feature == null) "Done" else "Open ${feature.key}",
-                    style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
-                )
+                BarLabel(if (feature == null) "Done" else "Open ${feature.key}")
             }
         } else {
             Pad(
-                Modifier.fillMaxWidth().height(64.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 enabled = !busy && store.hasProduct && activity != null,
                 onClick = { activity?.let { store.buy(it) } },
             ) {
@@ -808,10 +959,7 @@ private fun ProSheet(model: AppModel, feature: ProFeature?) {
                         modifier = Modifier.size(24.dp).align(Alignment.Center),
                     )
                 } else {
-                    Text(
-                        store.price?.let { "Buy Pro · $it" } ?: "Buy Pro",
-                        style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
-                    )
+                    BarLabel(store.price?.let { "Buy Pro · $it" } ?: "Buy Pro")
                 }
             }
             Text(
@@ -991,7 +1139,9 @@ private fun SelfTestScreen(model: AppModel) {
 @Composable
 private fun PlayResultKey(model: AppModel) {
     Key(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp), selected = model.playing, radius = DesignTokens.Radius.lg - 2.dp,
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .semantics { contentDescription = if (model.playing) "Stop the result" else "Play the result" },
+        selected = model.playing, radius = DesignTokens.Radius.lg - 2.dp,
         enabled = model.output != null, onClick = { model.togglePlay() },
     ) {
         Row(
@@ -1011,14 +1161,14 @@ private fun EditScreen(model: AppModel) {
     val file = model.file
     DisposableEffect(Unit) { onDispose { model.stop() } }
     PanelScreen(bottom = {
-        Pad(Modifier.weight(2f).height(64.dp), onClick = { model.back() }) {
-            Text("Done", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        Pad(Modifier.share(2f).heightIn(min = 64.dp), onClick = { model.back() }) {
+            BarLabel("Done")
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = !model.edit.isEmpty,
+            Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, enabled = !model.edit.isEmpty,
             onClick = { model.updateEdit(Edit()) },
         ) {
-            Text("Reset all", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            BarLabel("Reset all", primary = false)
         }
     }) {
         PanelHeader("EDIT", file?.name ?: "") { model.back() }
@@ -1039,16 +1189,16 @@ private fun Editor(model: AppModel, file: LoadedFile) {
     val end = liveEnd ?: edit.trimEnd ?: n
     val current by rememberUpdatedState(start to end)
 
+    // One TalkBack step for a trim handle: 50 ms, more than the snap radius, so a step always moves.
+    val step = maxOf(rate / 20, 1)
     DisplayPanel {
-        Row(Modifier.fillMaxWidth()) {
+        // Read by the trim handles below, not here.
+        DisplayLine(Modifier.clearAndSetSemantics {}) {
             Text("START ${Describe.shortDuration(start, rate)}", style = mono(Size.xs), color = Panel.displayText)
-            Spacer(Modifier.weight(1f))
             Text("END ${Describe.shortDuration(end, rate)}", style = mono(Size.xs), color = Panel.displayText)
         }
-        TrimDisplay(
-            file.waveform, n, start, end, Edit.msToFrames(edit.fadeInMs, rate), Edit.msToFrames(edit.fadeOutMs, rate), edit.curve,
+        Box(
             Modifier.fillMaxWidth().height(120.dp)
-                .semantics { contentDescription = "Trim, start ${Describe.duration(start, rate)}, end ${Describe.duration(end, rate)}" }
                 .pointerInput(file) {
                     // Moves the nearer trim handle, snapped to a zero crossing within 10 ms.
                     awaitEachGesture {
@@ -1080,10 +1230,34 @@ private fun Editor(model: AppModel, file: LoadedFile) {
                         model.updateEdit(e)
                     }
                 },
-        )
-        Row(Modifier.fillMaxWidth()) {
+        ) {
+            TrimDisplay(
+                file.waveform, n, start, end, Edit.msToFrames(edit.fadeInMs, rate), Edit.msToFrames(edit.fadeOutMs, rate), edit.curve,
+                Modifier.fillMaxSize(),
+            )
+            // The handles for TalkBack, over the left and right half of the display: adjusting one
+            // moves it by a step, snapped like a drag. They take no touches, so a drag still works.
+            Row(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().adjustable(
+                        "Trim start", Describe.duration(start, rate),
+                        up = if (start < end - step) ({ moveTrim(model, file, start + step, end) }) else null,
+                        down = if (start > 0) ({ moveTrim(model, file, maxOf(start - step, 0), end) }) else null,
+                    ),
+                )
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().adjustable(
+                        "Trim end", Describe.duration(end, rate),
+                        up = if (end < n) ({ moveTrim(model, file, start, minOf(end + step, n)) }) else null,
+                        down = if (end > start + step) ({ moveTrim(model, file, start, end - step) }) else null,
+                    ),
+                )
+            }
+        }
+        DisplayLine(Modifier.clearAndSetSemantics {
+            contentDescription = "Length ${Describe.duration(maxOf(end - start, 0), rate)}, normalize ${edit.normalizeDb?.let { Edit.dbLabel(it) } ?: "off"}"
+        }) {
             Text("LEN ${Describe.shortDuration(maxOf(end - start, 0), rate)}", style = mono(Size.xs), color = Panel.displayText2)
-            Spacer(Modifier.weight(1f))
             Text(edit.normalizeDb?.let { "NORM ${Edit.dbLabel(it)}" } ?: "NORM OFF", style = mono(Size.xs), color = Panel.displayText2)
         }
     }
@@ -1101,6 +1275,9 @@ private fun Editor(model: AppModel, file: LoadedFile) {
     Text(
         "Drag the start or the end on the display. It snaps to the nearest zero crossing.",
         style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary,
+        modifier = Modifier.semantics {
+            contentDescription = "Drag the start or the end on the display, or with TalkBack adjust Trim start or Trim end. It snaps to the nearest zero crossing."
+        },
     )
 
     SilkLabel("FADE")
@@ -1141,13 +1318,34 @@ private fun Editor(model: AppModel, file: LoadedFile) {
     Text("Sets the loudest sample to this level, in dBFS.", style = ui(Size.sm), color = DesignTokens.Palette.Text.tertiary)
 }
 
-/** A fade length: minus, the value, plus, through [Edit.fadeSteps]. */
+/** Moves the trim the way a drag ends: snapped to a zero crossing, start before end. The same as iOS. */
+private fun moveTrim(model: AppModel, file: LoadedFile, start: Int, end: Int) {
+    val n = file.audio.frameCount
+    val radius = file.audio.sampleRate / 100
+    val s = Edit.snap(file.audio, start, radius)
+    val x = if (end >= n) n else Edit.snap(file.audio, end, radius)
+    if (s >= x) return
+    model.updateEdit(model.edit.copy(trimStart = maxOf(s, 0), trimEnd = if (x >= n) null else x))
+}
+
+/** A fade length: minus, the value, plus, through [Edit.fadeSteps]. One adjustable element for TalkBack. */
 @Composable
 private fun FadeStepper(label: String, ms: Int, set: (Int) -> Unit) {
     val steps = Edit.fadeSteps
     val i = steps.indexOf(ms).coerceAtLeast(0)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-        Text(label, style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.tertiary, modifier = Modifier.width(40.dp))
+    Row(
+        Modifier.adjustable(
+            "Fade ${label.lowercase()}", if (ms == 0) "Off" else "$ms milliseconds",
+            up = if (i < steps.lastIndex) ({ set(steps[i + 1]) }) else null,
+            down = if (i > 0) ({ set(steps[i - 1]) }) else null,
+        ),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+    ) {
+        // 40 dp, grown with the font size, so IN and OUT line up and OUT is not broken at large sizes.
+        Text(
+            label, style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.tertiary, maxLines = 1, softWrap = false,
+            modifier = Modifier.width(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+        )
         Key(
             Modifier.width(56.dp).height(48.dp).semantics { contentDescription = "Shorter fade ${label.lowercase()}" },
             enabled = i > 0, onClick = { set(steps[i - 1]) },
@@ -1230,22 +1428,21 @@ private fun SliceScreen(model: AppModel) {
     val output = model.output
     val count = model.sliceCount
     PanelScreen(bottom = {
-        Pad(Modifier.weight(2f).height(64.dp), onClick = { model.stop(); model.back() }) {
-            Text("Done", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        Pad(Modifier.share(2f).heightIn(min = 64.dp), onClick = { model.stop(); model.back() }) {
+            BarLabel("Done")
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = count != null,
+            Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, enabled = count != null,
             onClick = { model.stop(); model.updateSlices(null) },
         ) {
-            Text("Off", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            BarLabel("Off", primary = false)
         }
     }) {
         PanelHeader("SLICE", model.file?.name ?: "") { model.stop(); model.back() }
 
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text(count?.let { "SLICES $it" } ?: "SLICES OFF", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 val first = output?.slices?.firstOrNull()
                 if (output != null && first != null) {
                     Text("EACH ${Describe.shortDuration(first.end - first.start, output.audio.sampleRate)}", style = mono(Size.xs), color = Panel.displayText)
@@ -1254,7 +1451,13 @@ private fun SliceScreen(model: AppModel) {
             val playingSlice = model.playingSlice
             Box(
                 Modifier.fillMaxWidth().height(120.dp)
-                    .semantics { contentDescription = count?.let { "$it slices. Tap a slice to play it." } ?: "Slicing off" }
+                    // Each slice is an action for TalkBack ("Play slice 3"), in its actions menu.
+                    .clearAndSetSemantics {
+                        contentDescription = count?.let { "$it slices" } ?: "Slicing off"
+                        customActions = output?.slices?.indices?.map { k ->
+                            CustomAccessibilityAction("Play slice ${k + 1}") { model.playSlice(k); true }
+                        } ?: emptyList()
+                    }
                     .pointerInput(output) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -1296,7 +1499,14 @@ private fun SliceScreen(model: AppModel) {
         SilkLabel("SLICES")
         val steps: List<Int?> = listOf<Int?>(null) + Edit.sliceSteps
         val i = steps.indexOf(count).coerceAtLeast(0)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+        Row(
+            Modifier.adjustable(
+                "Slices", count?.toString() ?: "Off",
+                up = if (i < steps.lastIndex) ({ model.stop(); model.updateSlices(steps[i + 1]) }) else null,
+                down = if (i > 0) ({ model.stop(); model.updateSlices(steps[i - 1]) }) else null,
+            ),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+        ) {
             Key(
                 Modifier.size(56.dp).semantics { contentDescription = "Fewer slices" },
                 enabled = i > 0, onClick = { model.stop(); model.updateSlices(steps[i - 1]) },
@@ -1337,24 +1547,23 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
     val slots = model.chainSlotCount
 
     PanelScreen(bottom = {
-        Pad(Modifier.weight(2f).height(64.dp), enabled = output != null, onClick = {
+        Pad(Modifier.share(2f).heightIn(min = 64.dp), enabled = output != null, onClick = {
             if (output != null) saver.launch(model.exportMime to output.file.name)
         }) {
-            Text("Save chain", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+            BarLabel("Save chain")
         }
         Key(
-            Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
+            Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, enabled = output != null,
             onClick = { output?.let { shareFiles(context, listOf(it.file)) } },
         ) {
-            Text("Share", style = ui(Size.base, FontWeight.SemiBold), modifier = Modifier.align(Alignment.Center))
+            BarLabel("Share", primary = false)
         }
     }) {
         PanelHeader("CHAIN", "Sample chain") { model.stop(); model.back() }
 
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text("FILES ${model.chainFiles.size} · SLOTS $slots", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 if (output != null && slots > 0) {
                     Text(
                         "EACH ${Describe.shortDuration(output.audio.frameCount / slots, output.audio.sampleRate)}",
@@ -1366,7 +1575,14 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
             val playingSlot = if (model.playingChain) model.playingSlice else null
             Box(
                 Modifier.fillMaxWidth().height(100.dp)
-                    .semantics { contentDescription = "${model.chainFiles.size} files in $slots slots. Tap a slot to play its file." }
+                    // Each slot is an action for TalkBack ("Play slot 2, Snare"), in its actions menu.
+                    .clearAndSetSemantics {
+                        contentDescription = "${model.chainFiles.size} files in $slots slots"
+                        customActions = output?.slices?.indices?.map { k ->
+                            val name = model.chainFiles.getOrNull(k)?.name
+                            CustomAccessibilityAction("Play slot ${k + 1}" + (name?.let { ", $it" } ?: "")) { model.playSlot(k); true }
+                        } ?: emptyList()
+                    }
                     .pointerInput(output, slots) {
                         awaitEachGesture {
                             awaitFirstDown()
@@ -1390,14 +1606,13 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
                 WaveformDisplay(output?.waveform ?: emptyList(), playingChain, marks) { model.progress() }
                 if (model.chainWorking) CircularProgressIndicator(color = Panel.displayText)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DisplayLine {
                 if (output != null && preset != null) {
                     Text(
                         Describe.outLine(output.audio, preset.bits, preset.format), style = mono(Size.sm), color = Panel.displayInk,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Panel.displayText)
                             .padding(horizontal = DesignTokens.Spacing.sm, vertical = 2.dp),
                     )
-                    Spacer(Modifier.weight(1f))
                     Text(Describe.shortDuration(output.audio.frameCount, output.audio.sampleRate), style = mono(Size.sm), color = Panel.displayText2)
                 } else {
                     Text(if (model.chainFiles.isEmpty()) "NO FILES" else " ", style = mono(Size.sm), color = Panel.displayText2)
@@ -1406,7 +1621,9 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
         }
 
         Key(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp), selected = playingChain, radius = DesignTokens.Radius.lg - 2.dp,
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .semantics { contentDescription = if (playingChain) "Stop the chain" else "Play the chain" },
+            selected = playingChain, radius = DesignTokens.Radius.lg - 2.dp,
             enabled = output != null, onClick = { model.toggleChainPlay() },
         ) {
             Row(
@@ -1422,9 +1639,9 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
         model.chainError?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
 
         SilkLabel("FILES") {
-            Text(
-                "ADD +", style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.secondary,
-                modifier = Modifier.clickable(role = Role.Button) { doChainImport() }
+            OneLine(
+                "ADD +", mono(Size.xs, 0.14f), DesignTokens.Palette.Text.secondary,
+                Modifier.clickable(role = Role.Button) { doChainImport() }
                     .padding(vertical = DesignTokens.Spacing.md)
                     .semantics { contentDescription = "Add files" },
             )
@@ -1440,7 +1657,14 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
         SilkLabel("SLOTS")
         val steps = Edit.chainSlotSteps(model.chainFiles.size)
         val i = steps.indexOf(slots).coerceAtLeast(0)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+        Row(
+            Modifier.adjustable(
+                "Slots", if (steps.isEmpty()) "No files" else "$slots",
+                up = if (steps.isNotEmpty() && i < steps.lastIndex) ({ model.updateChainSlots(steps[i + 1]) }) else null,
+                down = if (steps.isNotEmpty() && i > 0) ({ model.updateChainSlots(steps[i - 1]) }) else null,
+            ),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+        ) {
             Key(
                 Modifier.size(56.dp).semantics { contentDescription = "Fewer slots" },
                 enabled = steps.isNotEmpty() && i > 0, onClick = { model.updateChainSlots(steps[i - 1]) },
@@ -1457,9 +1681,7 @@ private fun ChainScreen(model: AppModel, doChainImport: () -> Unit) {
         )
 
         SilkLabel("FORMAT")
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
-        }
+        PresetKeys(model)
     }
 }
 
@@ -1495,6 +1717,10 @@ private fun ChainRow(model: AppModel, i: Int, f: LoadedFile) {
 
 // ---- Batch (Pro)
 
+/** What a finished batch says aloud: "Done. 8 written, 2 skipped." The same words as iOS. */
+private fun batchDoneLine(b: BatchModel): String =
+    if (b.skipped.isEmpty()) "Done. ${b.written} written." else "Done. ${b.written} written, ${b.skipped.size} skipped."
+
 /**
  * The batch screen. Reached from the BATCH key on the start screen (only in debug builds until
  * purchases exist). The same screen and words as BatchView on iOS.
@@ -1511,24 +1737,20 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
 
     PanelScreen(bottom = {
         if (batch.running) {
-            Key(Modifier.weight(1f).height(64.dp), radius = DesignTokens.Radius.lg, onClick = { batch.stop() }) {
-                Text("Stop", style = ui(Size.lg, FontWeight.Bold), modifier = Modifier.align(Alignment.Center))
+            Key(Modifier.share(1f).heightIn(min = 64.dp), radius = DesignTokens.Radius.lg, onClick = { batch.stop() }) {
+                BarLabel("Stop", primary = false, big = true)
             }
         } else {
-            Pad(Modifier.weight(1f).height(64.dp), enabled = batch.items.isNotEmpty(), onClick = { folderOut.launch(null) }) {
-                Text(
-                    if (batch.items.isEmpty()) "Convert" else "Convert ${batch.items.size} file${if (batch.items.size == 1) "" else "s"}",
-                    style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
-                )
+            Pad(Modifier.share(1f).heightIn(min = 64.dp), enabled = batch.items.isNotEmpty(), onClick = { folderOut.launch(null) }) {
+                BarLabel(if (batch.items.isEmpty()) "Convert" else "Convert ${batch.items.size} file${if (batch.items.size == 1) "" else "s"}")
             }
         }
     }) {
         PanelHeader("BATCH", "Batch") { model.back() }
 
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text(if (batch.running) "CONVERTING" else if (batch.finished) "DONE" else "READY", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 Text("FILES ${batch.total}", style = mono(Size.xs), color = Panel.displayText3)
             }
             Spacer(Modifier.height(DesignTokens.Spacing.md))
@@ -1551,17 +1773,19 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
                 } ?: preset?.let { p ->
                     "OUT ${Describe.shortRate(p.sampleRate)} · ${p.bits}B · ${Describe.shortChannels(p.channels)} · ${if (p.format == OutputFormat.AIFF) "AIFF" else "WAV"}"
                 } ?: " ",
-                style = mono(Size.xs), color = Panel.displayText2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                // One line, or up to three at large font sizes, so the format is not cut.
+                style = mono(Size.xs), color = Panel.displayText2, maxLines = if (largeText()) 3 else 1, overflow = TextOverflow.Ellipsis,
             )
         }
         batch.error?.let { Text(it, style = ui(Size.sm), color = DesignTokens.Palette.State.error) }
 
         SilkLabel("IN") {
-            Text(
-                "CLEAR", style = mono(Size.xs, 0.14f),
-                color = if (batch.items.isEmpty() || batch.running) DesignTokens.Palette.Text.disabled else DesignTokens.Palette.Text.secondary,
-                modifier = Modifier.clickable(enabled = batch.items.isNotEmpty() && !batch.running, role = Role.Button) { batch.clear() }
-                    .padding(vertical = DesignTokens.Spacing.md),
+            OneLine(
+                "CLEAR", mono(Size.xs, 0.14f),
+                if (batch.items.isEmpty() || batch.running) DesignTokens.Palette.Text.disabled else DesignTokens.Palette.Text.secondary,
+                Modifier.clickable(enabled = batch.items.isNotEmpty() && !batch.running, role = Role.Button) { batch.clear() }
+                    .padding(vertical = DesignTokens.Spacing.md)
+                    .semantics { contentDescription = "Clear files" },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
@@ -1570,7 +1794,7 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
                     Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
                     enabled = !batch.running, onClick = action,
                 ) {
-                    Text(key, style = mono(Size.sm, 0.08f), modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = DesignTokens.Spacing.md))
+                    OneLine(key, mono(Size.sm, 0.08f), modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = DesignTokens.Spacing.md))
                 }
             }
         }
@@ -1586,9 +1810,7 @@ private fun BatchScreen(model: AppModel, addFiles: () -> Unit) {
         }
 
         SilkLabel("FORMAT")
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            model.presets.forEach { p -> PresetKey(model, p, Modifier.weight(1f)) }
-        }
+        PresetKeys(model)
 
         if (batch.finished && batch.skipped.isNotEmpty()) {
             SilkLabel("SKIPPED")
@@ -1627,11 +1849,8 @@ private fun CustomPresetScreen(model: AppModel) {
     val exists = model.allPresets.any { it.id == preset.id }
 
     PanelScreen(bottom = {
-        Pad(Modifier.weight(1f).height(64.dp), onClick = { model.addUserPreset(preset); model.back() }) {
-            Text(
-                if (exists) "Use this preset" else "Save preset", style = ui(Size.lg, FontWeight.Bold),
-                color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
-            )
+        Pad(Modifier.share(1f).heightIn(min = 64.dp), onClick = { model.addUserPreset(preset); model.back() }) {
+            BarLabel(if (exists) "Use this preset" else "Save preset")
         }
     }) {
         PanelHeader("FORMAT", "Your own preset") { model.back() }
@@ -1649,7 +1868,14 @@ private fun CustomPresetScreen(model: AppModel) {
         SilkLabel("SAMPLE RATE")
         val rates = Presets.customRates
         val i = rates.indexOf(rate).coerceAtLeast(0)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
+        Row(
+            Modifier.adjustable(
+                "Sample rate", Describe.rate(rate),
+                up = if (i < rates.lastIndex) ({ rate = rates[i + 1] }) else null,
+                down = if (i > 0) ({ rate = rates[i - 1] }) else null,
+            ),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
+        ) {
             Key(Modifier.size(56.dp).semantics { contentDescription = "Lower sample rate" }, enabled = i > 0, onClick = { rate = rates[i - 1] }) {
                 Text("−", style = ui(Size.lg), modifier = Modifier.align(Alignment.Center))
             }
@@ -1661,16 +1887,19 @@ private fun CustomPresetScreen(model: AppModel) {
 
         SilkLabel("BITS")
         Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            Choice("16", bits == 16, Modifier.weight(1f)) { bits = 16 }
-            Choice("24", bits == 24, Modifier.weight(1f)) { bits = 24 }
+            Choice("16", bits == 16, Modifier.weight(1f), spoken = "16-bit") { bits = 16 }
+            Choice("24", bits == 24, Modifier.weight(1f), spoken = "24-bit") { bits = 24 }
         }
 
         SilkLabel("CHANNELS")
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
-            Choice("MONO", channels == Preset.Channels.MONO, Modifier.weight(1f)) { channels = Preset.Channels.MONO }
-            Choice("LEFT", channels == Preset.Channels.LEFT, Modifier.weight(1f)) { channels = Preset.Channels.LEFT }
-            Choice("RIGHT", channels == Preset.Channels.RIGHT, Modifier.weight(1f)) { channels = Preset.Channels.RIGHT }
-            Choice("ST", channels == Preset.Channels.STEREO, Modifier.weight(1f)) { channels = Preset.Channels.STEREO }
+        val choices = listOf(
+            Triple("MONO", "Mono, left and right added", Preset.Channels.MONO),
+            Triple("LEFT", "Left only", Preset.Channels.LEFT),
+            Triple("RIGHT", "Right only", Preset.Channels.RIGHT),
+            Triple("ST", "Stereo", Preset.Channels.STEREO),
+        )
+        KeyRows(choices, if (largeText()) 2 else 4) { (title, spoken, c) ->
+            Choice(title, channels == c, Modifier.weight(1f), spoken = spoken) { channels = c }
         }
         Text(
             "Mono adds left and right together. Left or right keeps one channel. Stereo keeps the file's channels as they are.",
@@ -1687,8 +1916,8 @@ private fun CustomPresetScreen(model: AppModel) {
 
 /** One choice among a few: an LED and a short label on a key. */
 @Composable
-private fun Choice(title: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Key(modifier.heightIn(min = 52.dp), selected = on, onClick = onClick) {
+private fun Choice(title: String, on: Boolean, modifier: Modifier, spoken: String = title, onClick: () -> Unit) {
+    Key(modifier.heightIn(min = 52.dp).semantics { contentDescription = spoken }, selected = on, onClick = onClick) {
         Row(
             Modifier.padding(horizontal = DesignTokens.Spacing.md).heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
@@ -1722,25 +1951,21 @@ private fun RecordScreen(model: AppModel) {
     fun clock(s: Int) = "${s / 60}:${if (s % 60 < 10) "0" else ""}${s % 60}"
 
     PanelScreen(bottom = {
-        Pad(Modifier.weight(1f).height(64.dp), onClick = {
+        Pad(Modifier.share(1f).heightIn(min = 64.dp), onClick = {
             when {
                 rec.recording -> rec.stop()
                 context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED -> start()
                 else -> ask.launch(android.Manifest.permission.RECORD_AUDIO)
             }
         }) {
-            Text(
-                if (rec.recording) "■  Stop" else "●  Record", style = ui(Size.lg, FontWeight.Bold),
-                color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
-            )
+            BarLabel(if (rec.recording) "■  Stop" else "●  Record")
         }
     }) {
         PanelHeader("RECORD", "Record") { rec.stop(); model.back() }
 
         DisplayPanel {
-            Row(Modifier.fillMaxWidth()) {
+            DisplayLine {
                 Text(if (rec.recording) "● REC" else "READY", style = mono(Size.xs), color = Panel.displayText)
-                Spacer(Modifier.weight(1f))
                 rec.inputName?.let { Text("IN ${it.uppercase()}", style = mono(Size.xs), color = Panel.displayText3, maxLines = 1) }
             }
             Spacer(Modifier.height(DesignTokens.Spacing.md))
