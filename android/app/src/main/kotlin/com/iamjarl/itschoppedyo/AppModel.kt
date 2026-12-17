@@ -149,14 +149,16 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
         private set
     private var chainGeneration = 0
 
+    /** The Pro purchase (Store.kt). Every release build asks Google Play, Play internal testing's too. */
+    val store = Store(context, scope)
+
+    private val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     /**
-     * Pro tools open in debug builds and in builds for Play internal testing (made with
-     * -PproTestUnlock=true), so they can be tried before purchases exist, as in TestFlight on iOS.
-     * Other release builds show the Pro sheet for all of them. Never send a build with the flag to
-     * production or review (AGENTS.md).
+     * Pro tools open when this Google account owns Pro, and in debug builds, which are run from
+     * Android Studio or on an emulator that usually has no Google account to buy with.
      */
-    val proUnlocked: Boolean =
-        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 || BuildConfig.PRO_TEST_UNLOCK
+    val proUnlocked: Boolean get() = debuggable || store.ownsPro
 
     private var generation = 0
     private var player: MediaPlayer? = null

@@ -3,6 +3,7 @@ package com.iamjarl.itschoppedyo
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -189,7 +190,7 @@ fun AppScreens(model: AppModel) {
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             ),
             containerColor = DesignTokens.Palette.Background.app,
-        ) { ProSheet(feature) }
+        ) { ProSheet(model, feature) }
     }
 }
 
@@ -735,7 +736,11 @@ private fun SavedScreen(model: AppModel, doImport: () -> Unit) {
 // ---- Pro
 
 @Composable
-private fun ProSheet(feature: ProFeature?) {
+private fun ProSheet(model: AppModel, feature: ProFeature?) {
+    val store = model.store
+    val activity = LocalActivity.current
+    val busy = store.status == Store.Status.Buying || store.status == Store.Status.Loading || store.status == Store.Status.Restoring
+    LaunchedEffect(Unit) { store.loadProduct() }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = DesignTokens.Spacing.xl, vertical = DesignTokens.Spacing.sm),
@@ -743,7 +748,7 @@ private fun ProSheet(feature: ProFeature?) {
     ) {
         Column {
             Text("UNLOCK", style = mono(Size.xs, 0.14f), color = DesignTokens.Palette.Text.tertiary)
-            Text("Pro", style = ui(Size.xl, FontWeight.Bold), color = DesignTokens.Palette.Text.primary)
+            Text("Pro", style = ui(Size.xl, FontWeight.Bold), color = DesignTokens.Palette.Text.primary, modifier = Modifier.semantics { heading() })
         }
         DisplayPanel {
             if (feature != null) {
@@ -752,7 +757,10 @@ private fun ProSheet(feature: ProFeature?) {
             } else {
                 Text("PRO", style = mono(Size.lg), color = Panel.displayText)
             }
-            Text("ONE-TIME PURCHASE · NO SUBSCRIPTION", style = mono(Size.sm), color = Panel.displayText2)
+            Text(
+                if (store.ownsPro) "UNLOCKED · THANK YOU" else "ONE-TIME PURCHASE · NO SUBSCRIPTION",
+                style = mono(Size.sm), color = Panel.displayText2,
+            )
         }
         SilkLabel("PRO ADDS")
         ProFeature.entries.chunked(2).forEach { pair ->
@@ -774,19 +782,65 @@ private fun ProSheet(feature: ProFeature?) {
                 }
             }
         }
-        Pad(Modifier.fillMaxWidth().height(64.dp), enabled = false, onClick = {}) {
-            Text("Buy Pro", style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center))
+        if (store.ownsPro) {
+            Pad(
+                Modifier.fillMaxWidth().height(64.dp),
+                onClick = {
+                    model.pro = null
+                    model.proFromSettings = false
+                    if (feature != null) model.openTool(feature)
+                },
+            ) {
+                Text(
+                    if (feature == null) "Done" else "Open ${feature.key}",
+                    style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        } else {
+            Pad(
+                Modifier.fillMaxWidth().height(64.dp),
+                enabled = !busy && store.hasProduct && activity != null,
+                onClick = { activity?.let { store.buy(it) } },
+            ) {
+                if (store.status == Store.Status.Buying) {
+                    CircularProgressIndicator(
+                        color = DesignTokens.Palette.onPrimary, strokeWidth = 2.dp,
+                        modifier = Modifier.size(24.dp).align(Alignment.Center),
+                    )
+                } else {
+                    Text(
+                        store.price?.let { "Buy Pro · $it" } ?: "Buy Pro",
+                        style = ui(Size.lg, FontWeight.Bold), color = DesignTokens.Palette.onPrimary, modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+            Text(
+                "Restore purchase", style = ui(Size.base),
+                color = if (busy) DesignTokens.Palette.Text.disabled else DesignTokens.Palette.Text.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable(enabled = !busy, role = Role.Button) { store.restore() }
+                    .padding(vertical = DesignTokens.Spacing.md),
+            )
         }
-        Text(
-            "Restore purchase", style = ui(Size.base), color = DesignTokens.Palette.Text.disabled,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "Purchases are not set up in this build yet.", style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
+        proStatusLine(store)?.let {
+            Text(
+                it, style = ui(Size.xs), color = DesignTokens.Palette.Text.tertiary,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(DesignTokens.Spacing.xl))
     }
+}
+
+/** The small line under the keys: what is happening, or what went wrong, in plain words. */
+private fun proStatusLine(store: Store): String? = when (val s = store.status) {
+    Store.Status.Loading -> if (store.hasProduct) null else "Asking Google Play…"
+    Store.Status.Restoring -> "Looking for a Pro purchase on this Google account…"
+    Store.Status.Pending -> "Waiting for the payment. Pro opens when it goes through."
+    is Store.Status.Failed -> s.message
+    Store.Status.Idle, Store.Status.Buying ->
+        if (store.ownsPro) null else "Paid once. Restore brings it back on a new phone with the same Google account."
 }
 
 // ---- Settings
@@ -820,9 +874,9 @@ private fun SettingsScreen(model: AppModel) {
                 Modifier.padding(horizontal = DesignTokens.Spacing.lg).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md + 2.dp),
             ) {
-                Led(false)
-                Text("Pro and restore purchase", style = ui(Size.base), modifier = Modifier.weight(1f))
-                ProTag()
+                Led(model.store.ownsPro)
+                Text(if (model.store.ownsPro) "Pro, unlocked" else "Pro and restore purchase", style = ui(Size.base), modifier = Modifier.weight(1f))
+                if (!model.store.ownsPro) ProTag()
             }
         }
 

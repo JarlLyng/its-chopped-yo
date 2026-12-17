@@ -127,12 +127,14 @@ Family Sharing on, every country but China mainland (as the app), the base price
 English name and description, and the review screenshot (`store-assets/`, not committed). Apple takes
 the first non-consumable only together with a new app version, so it went to App Review with 1.0
 (the owner, 2026-12-17).
-On Android all six still open in debug builds and in builds for Play internal testing, made
-with `-PproTestUnlock=true` (`BuildConfig.PRO_TEST_UNLOCK`, version name `0.1-test`, Sentry
-environment `test`; the owner, 2026-12-05), since Play cannot tell an app which track installed it;
-other Android release builds show the Pro sheet. **Hard rule: a bundle built with `proTestUnlock` is never
-promoted to production or sent to review on Play: build a new one without the flag.** It goes when
-Play Billing is built, before the first submission. The rules that turn a gesture or a key into frames, and the slice file names,
+On Android, Pro is the same one-time product, `com.iamjarl.itschoppedyo.pro`, bought and
+restored through Google Play Billing 9.2.1 (`Store.kt`, with `ProOwnership` and its tests in
+`app/src/test`): every release build asks Google Play, Play internal testing's included, so a tester
+buys as a license tester; a purchase is acknowledged, a pending one opens nothing yet, and Google
+Play is asked again each time the app comes to the front. Debug builds still open Pro without a
+purchase, since an emulator usually has no Google account. The Pro test unlock of 2026-12-05
+(`proTestUnlock`) is gone with it, so a release bundle can go from internal testing to production
+as it is. The Play product is not made yet, and Play Billing is untried on a phone. The rules that turn a gesture or a key into frames, and the slice file names,
 are `Edit` in both cores, with the same tests; the spec case runners use the same file names. Both apps share one look, "the panel": a display that is always dark
 (the dark theme's tokens in both modes) over a panel of keys with LEDs and small printed group
 labels, one big pad per screen (`ios/App/ItsChoppedYo/Panel.swift`, `android/app/.../Screens.kt`).
@@ -149,7 +151,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No purchase on Android yet: Play Billing is not wired, so Pro opens there only in debug builds and builds made with `proTestUnlock`. On iOS the purchase is built, and the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
+- No Pro product on Google Play yet: the Android purchase is built, but the product is not made in Play Console and nothing has been bought on a phone. On iOS the purchase is built, and the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
@@ -200,10 +202,9 @@ as in `specs/audio-processing.md` (v0.3):
 - The Android app: `cd android && ./gradlew :app:installDebug`. Saving uses the system's save
   dialog with the MIME type Android's own table gives for the extension (`audio/x-wav`), or the
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.
-  A bundle for Play internal testing is built with `-PproTestUnlock=true` (and the DSN, see
-  Conventions); CI builds release without it, so Pro stays locked there.
-- Signing for Play, as in WODrounds: `android/scripts/bundle-release.sh test` builds a signed bundle
-  for internal testing (Pro test unlock on). The upload key is
+  Release builds lock Pro until Google Play says the account owns it.
+- Signing for Play, as in WODrounds: `android/scripts/bundle-release.sh` builds a signed bundle
+  (raise `versionCode` in `app/build.gradle.kts` before each upload; 2 is 1.0). The upload key is
   `~/.android/keystores/itschoppedyo-upload.jks` (alias `upload`, PKCS12), its password is in the
   macOS keychain under `itschoppedyo-android-upload`, never printed or written to a file, and the
   DSN comes from `SENTRY_DSN` or `sentry.dsn` in the git-ignored `android/local.properties` (the

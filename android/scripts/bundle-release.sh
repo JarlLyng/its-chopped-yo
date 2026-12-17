@@ -1,21 +1,20 @@
 #!/bin/bash
 # Builds a signed bundle for Google Play, as WODrounds does.
 #
-#   android/scripts/bundle-release.sh test    # for Play internal testing: Pro opens, "0.1-test"
+#   android/scripts/bundle-release.sh
 #
 # The upload key is ~/.android/keystores/itschoppedyo-upload.jks (alias "upload"), and its password
 # is in the macOS keychain under the service "itschoppedyo-android-upload". The password is never
 # printed or written to a file. The Sentry DSN comes from SENTRY_DSN in the environment or from
 # sentry.dsn in android/local.properties (git-ignored), and the script stops without a whole one.
 #
-# Only "test" exists until purchases are built: a store bundle must be built without the Pro test
-# unlock, from a build that has purchases, and never by promoting a test bundle (AGENTS.md).
+# Pro is bought through Google Play in every release build (Store.kt), so the same bundle goes to
+# internal testing first and can be promoted to production later. Raise versionCode in
+# app/build.gradle.kts before each upload: Play takes every number once.
 set -euo pipefail
 
-mode="${1:-}"
-if [ "$mode" != "test" ]; then
-    echo "Usage: $0 test" >&2
-    echo "Only bundles for internal testing exist until purchases are built." >&2
+if [ $# -ne 0 ]; then
+    echo "Usage: $0" >&2
     exit 2
 fi
 
@@ -39,5 +38,5 @@ password="$(security find-generic-password -s "$service" -w 2>/dev/null)" || {
 
 cd "$here"
 CHOPPED_UPLOAD_STORE="$store" CHOPPED_UPLOAD_PASSWORD="$password" \
-    ./gradlew --console=plain -q :app:bundleRelease -PproTestUnlock=true -PsentryDsn="$dsn"
+    ./gradlew --console=plain -q :app:bundleRelease -PsentryDsn="$dsn"
 echo "$here/app/build/outputs/bundle/release/app-release.aab"
