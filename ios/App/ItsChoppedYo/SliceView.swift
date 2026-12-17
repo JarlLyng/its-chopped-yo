@@ -40,7 +40,11 @@ struct SliceView: View {
                 .frame(height: 120)
                 .accessibilityElement()
                 .accessibilityLabel(model.sliceCount.map { "\($0) slices" } ?? "Slicing off")
-                .accessibilityHint(model.sliceCount == nil ? "" : "Tap a slice to play it")
+                .accessibilityActions {
+                    ForEach(Array((model.output?.slices ?? []).indices), id: \.self) { k in
+                        Button("Play slice \(k + 1)") { model.playSlice(k) }
+                    }
+                }
                 Text(footer).font(.mono(.xs)).foregroundStyle(Panel.displayText2)
             }
 
@@ -103,6 +107,9 @@ struct SliceView: View {
             .disabled(i == steps.count - 1)
             .accessibilityLabel("More slices")
         }
+        .adjustable("Slices", value: model.sliceCount.map(String.init) ?? "Off",
+                    up: i < steps.count - 1 ? { model.stop(); model.setSlices(steps[i + 1]) } : nil,
+                    down: i > 0 ? { model.stop(); model.setSlices(steps[i - 1]) } : nil)
     }
 
     /// The length of one slice: "EACH 0.25S".

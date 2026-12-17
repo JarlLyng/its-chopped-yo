@@ -38,16 +38,16 @@ struct CustomPresetView: View {
 
             SilkLabel("BITS")
             HStack(spacing: DesignTokens.Spacing.sm) {
-                choice("16", bits == 16) { bits = 16 }
-                choice("24", bits == 24) { bits = 24 }
+                choice("16", spoken: "16-bit", bits == 16) { bits = 16 }
+                choice("24", spoken: "24-bit", bits == 24) { bits = 24 }
             }
 
             SilkLabel("CHANNELS")
             HStack(spacing: DesignTokens.Spacing.sm) {
-                choice("MONO", channels == .mono) { channels = .mono }
-                choice("LEFT", channels == .left) { channels = .left }
-                choice("RIGHT", channels == .right) { channels = .right }
-                choice("ST", channels == .stereo) { channels = .stereo }
+                choice("MONO", spoken: "Mono, left and right added", channels == .mono) { channels = .mono }
+                choice("LEFT", spoken: "Left only", channels == .left) { channels = .left }
+                choice("RIGHT", spoken: "Right only", channels == .right) { channels = .right }
+                choice("ST", spoken: "Stereo", channels == .stereo) { channels = .stereo }
             }
             Text("Mono adds left and right together. Left or right keeps one channel. Stereo keeps the file's channels as they are.")
                 .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
@@ -84,9 +84,12 @@ struct CustomPresetView: View {
                 .disabled(i == rates.count - 1)
                 .accessibilityLabel("Higher sample rate")
         }
+        .adjustable("Sample rate", value: Describe.rate(rate),
+                    up: i < rates.count - 1 ? { rate = rates[i + 1] } : nil,
+                    down: i > 0 ? { rate = rates[i - 1] } : nil)
     }
 
-    private func choice(_ title: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+    private func choice(_ title: String, spoken: String? = nil, _ on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 LED(on: on, size: 8)
@@ -97,6 +100,7 @@ struct CustomPresetView: View {
             .frame(maxWidth: .infinity, minHeight: 52)
         }
         .buttonStyle(KeyStyle(selected: on))
+        .accessibilityLabel(spoken ?? title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

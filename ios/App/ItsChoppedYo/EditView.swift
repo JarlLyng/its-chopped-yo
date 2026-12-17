@@ -55,6 +55,7 @@ struct EditView: View {
                 Text("END \(Describe.shortDuration(frames: end, sampleRate: rate))")
             }
             .font(.mono(.xs))
+            .accessibilityHidden(true)
             GeometryReader { geo in
                 TrimDisplay(
                     buckets: file.waveform, frames: n, start: start, end: end,
@@ -66,9 +67,21 @@ struct EditView: View {
                 .gesture(trimDrag(file, width: geo.size.width, start: start, end: end))
             }
             .frame(height: 120)
-            .accessibilityElement()
-            .accessibilityLabel("Trim")
-            .accessibilityValue("Start \(Describe.duration(frames: start, sampleRate: rate)), end \(Describe.duration(frames: end, sampleRate: rate))")
+            .accessibilityHidden(true)
+            // The handles for VoiceOver, over the left and right half of the display: a swipe up or
+            // down moves one by a step, snapped like a drag. They take no touches.
+            .overlay { HStack(spacing: 0) {
+                Color.clear
+                    .adjustable("Trim start", value: Describe.duration(frames: start, sampleRate: rate),
+                                up: start < end - trimStep(rate) ? { moveTrim(file, start: start + trimStep(rate), end: end) } : nil,
+                                down: start > 0 ? { moveTrim(file, start: max(start - trimStep(rate), 0), end: end) } : nil)
+                Color.clear
+                    .adjustable("Trim end", value: Describe.duration(frames: end, sampleRate: rate),
+                                up: end < n ? { moveTrim(file, start: start, end: min(end + trimStep(rate), n)) } : nil,
+                                down: end > start + trimStep(rate) ? { moveTrim(file, start: start, end: end - trimStep(rate)) } : nil)
+            }
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .contain) }
             HStack {
                 Text("LEN \(Describe.shortDuration(frames: max(end - start, 0), sampleRate: rate))")
                 Spacer()
@@ -76,6 +89,8 @@ struct EditView: View {
             }
             .font(.mono(.xs))
             .foregroundStyle(Panel.displayText2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Length \(Describe.duration(frames: max(end - start, 0), sampleRate: rate)), normalize \(edit.normalizeDB.map { Edit.dbLabel($0) } ?? "off")")
         }
 
         PlayResultKey()
@@ -95,6 +110,7 @@ struct EditView: View {
             .accessibilityLabel("Reset trim")
         }
         Text("Drag the start or the end on the display. It snaps to the nearest zero crossing.")
+            .accessibilityLabel("Drag the start or the end on the display, or with VoiceOver swipe up or down on Trim start or Trim end. It snaps to the nearest zero crossing.")
             .font(.token(.sm)).foregroundStyle(DesignTokens.Palette.Text.tertiary)
 
         SilkLabel("FADE")
@@ -123,6 +139,22 @@ struct EditView: View {
     }
 
     /// Moves the nearer trim handle, snapped to a zero crossing within 10 ms.
+    /// One VoiceOver step for a trim handle: 50 ms, more than the snap radius, so a step always moves.
+    private func trimStep(_ rate: Int) -> Int { max(rate / 20, 1) }
+
+    /// Moves the trim the way a drag ends: snapped to a zero crossing, start before end.
+    private func moveTrim(_ file: LoadedFile, start: Int, end: Int) {
+        let n = file.audio.frameCount
+        let radius = file.audio.sampleRate / 100
+        var e = model.edit
+        let s = Edit.snap(file.audio, frame: start, radius: radius)
+        let x = end >= n ? n : Edit.snap(file.audio, frame: end, radius: radius)
+        guard s < x else { return }
+        e.trimStart = max(s, 0)
+        e.trimEnd = x >= n ? nil : x
+        model.setEdit(e)
+    }
+
     private func trimDrag(_ file: LoadedFile, width: CGFloat, start: Int, end: Int) -> some Gesture {
         let n = file.audio.frameCount
         func frame(_ x: CGFloat) -> Int {
@@ -220,8 +252,9 @@ private struct FadeStepper: View {
             .disabled(i == steps.count - 1)
             .accessibilityLabel("Longer fade \(label.lowercased())")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Fade \(label.lowercased())")
+        .adjustable("Fade \(label.lowercased())", value: ms == 0 ? "Off" : "\(ms) milliseconds",
+                    up: i < steps.count - 1 ? { set(steps[i + 1]) } : nil,
+                    down: i > 0 ? { set(steps[i - 1]) } : nil)
     }
 }
 

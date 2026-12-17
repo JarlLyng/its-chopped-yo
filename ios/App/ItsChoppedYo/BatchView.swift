@@ -179,6 +179,7 @@ struct BatchView: View {
                         .frame(minHeight: 44)
                 }
                 .disabled(batch.items.isEmpty || batch.running)
+                .accessibilityLabel("Clear files")
             }
             HStack(spacing: DesignTokens.Spacing.sm) {
                 addKey("FILES", "Add files", icon: "doc.badge.plus", target: .batchFiles)
