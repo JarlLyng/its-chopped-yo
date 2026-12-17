@@ -259,9 +259,7 @@ final class AppModel {
             do {
                 let audio = try Processing.process(file.audio, settings)
                 let data = Data(try Processing.encode(audio, settings))
-                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("out", isDirectory: true)
-                try? FileManager.default.removeItem(at: dir)
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let dir = try Self.runFolder("out", run: run)
                 let url = dir.appendingPathComponent("\(file.name).\(AudioFile.fileExtension(settings.format))")
                 try data.write(to: url)
                 var slices: [SliceFile] = []
@@ -283,6 +281,7 @@ final class AppModel {
             }
             await MainActor.run {
                 guard run == self.generation else { return }
+                Self.clearOtherRuns("out", keep: run)
                 self.working = false
                 switch result {
                 case .success(let o): self.output = o; self.error = nil
@@ -293,6 +292,26 @@ final class AppModel {
                         : "Could not convert this file."
                 }
             }
+        }
+    }
+
+    /// A folder of its own for one run, so runs that overlap never delete each other's files.
+    nonisolated static func runFolder(_ name: String, run: Int) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(name, isDirectory: true)
+            .appendingPathComponent(String(run), isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// Removes the folders of older runs once a run has answered. A newer run may still be writing,
+    /// so its folder is left alone.
+    static func clearOtherRuns(_ name: String, keep run: Int) {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        for url in (try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? []
+        where (Int(url.lastPathComponent) ?? Int.min) < run {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 
@@ -561,8 +580,7 @@ final class AppModel {
                 let items = try files.map { try Processing.process($0.audio, settings) }
                 let chained = try Processing.chain(items, slots: slots)
                 let data = Data(try Processing.encode(chained, settings))
-                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("chain", isDirectory: true)
-                try? FileManager.default.removeItem(at: dir)
+                let dir = try Self.runFolder("chain", run: run)
                 let slotDir = dir.appendingPathComponent("slots", isDirectory: true)
                 try FileManager.default.createDirectory(at: slotDir, withIntermediateDirectories: true)
                 let url = dir.appendingPathComponent(Edit.chainFileName(files[0].name, format: settings.format))
@@ -583,6 +601,7 @@ final class AppModel {
             }
             await MainActor.run {
                 guard run == self.chainGeneration else { return }
+                Self.clearOtherRuns("chain", keep: run)
                 self.chainWorking = false
                 switch result {
                 case .success(let o):

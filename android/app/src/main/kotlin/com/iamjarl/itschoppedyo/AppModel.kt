@@ -261,6 +261,20 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
 
     // ---- Process
 
+    /** A folder of its own for one run, so runs that overlap never delete each other's files. */
+    private fun runFolder(name: String, run: Int): File =
+        File(File(context.cacheDir, name), run.toString()).apply { deleteRecursively(); mkdirs() }
+
+    /**
+     * Removes the folders of older runs once a run has answered. A newer run may still be writing,
+     * so its folder is left alone.
+     */
+    private fun clearOtherRuns(name: String, run: Int) {
+        File(context.cacheDir, name).listFiles()?.forEach {
+            if ((it.name.toIntOrNull() ?: Int.MIN_VALUE) < run) it.deleteRecursively()
+        }
+    }
+
     /** Runs the current preset on the current file. A newer run wins over an older one. */
     fun reprocess() {
         val f = file ?: return
@@ -276,7 +290,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
                 try {
                     val audio = Processing.process(f.audio, settings)
                     val bytes = Processing.encode(audio, settings)
-                    val dir = File(context.cacheDir, "out").apply { deleteRecursively(); mkdirs() }
+                    val dir = runFolder("out", run)
                     val out = File(dir, "${f.name}.${AudioFile.fileExtension(settings.format)}")
                     out.writeBytes(bytes)
                     val slices = if (count == null) emptyList() else {
@@ -296,6 +310,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
                 }
             }
             if (run != generation) return@launch
+            clearOtherRuns("out", run)
             working = false
             result.onSuccess { output = it; error = null }
                 .onFailure { e ->
@@ -599,7 +614,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
                     val items = files.map { Processing.process(it.audio, settings) }
                     val chained = Processing.chain(items, slots)
                     val bytes = Processing.encode(chained, settings)
-                    val dir = File(context.cacheDir, "chain").apply { deleteRecursively(); mkdirs() }
+                    val dir = runFolder("chain", run)
                     val slotDir = File(dir, "slots").apply { mkdirs() }
                     val out = File(dir, Edit.chainFileName(files[0].name, settings.format))
                     out.writeBytes(bytes)
@@ -617,6 +632,7 @@ class AppModel(private val context: Context, private val scope: CoroutineScope) 
                 }
             }
             if (run != chainGeneration) return@launch
+            clearOtherRuns("chain", run)
             chainWorking = false
             result.onSuccess {
                 chainOutput = it
