@@ -28,8 +28,8 @@ must give the same bytes for the same input and settings.
   with manual release, so nothing goes live until the owner releases it. The app is free, in every
   country but China mainland (it would need a security assessment and an AIGC declaration there),
   and not offered on Apple silicon Macs or Apple Vision Pro, where it is untested. The Play app with
-  the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with 1.0 (3) on internal testing
-  since 2026-12-17 (large text and TalkBack, as on iOS). Nothing is released to the public on either store.
+  the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with 1.0 (4) on internal testing
+  since 2026-12-19 (large text and TalkBack, as on iOS, and the launcher icon). Nothing is released to the public on either store.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
 
 ## Boundaries: work only in this repo
@@ -212,7 +212,7 @@ as in `specs/audio-processing.md` (v0.3):
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.
   Release builds lock Pro until Google Play says the account owns it.
 - Signing for Play, as in WODrounds: `android/scripts/bundle-release.sh` builds a signed bundle
-  (raise `versionCode` in `app/build.gradle.kts` before each upload; 3 is the latest 1.0). The upload key is
+  (raise `versionCode` in `app/build.gradle.kts` before each upload; 4 is the latest 1.0). The upload key is
   `~/.android/keystores/itschoppedyo-upload.jks` (alias `upload`, PKCS12), its password is in the
   macOS keychain under `itschoppedyo-android-upload`, never printed or written to a file, and the
   DSN comes from `SENTRY_DSN` or `sentry.dsn` in the git-ignored `android/local.properties` (the
@@ -222,7 +222,8 @@ as in `specs/audio-processing.md` (v0.3):
   2026-12-05 (the owner). The first bundle, 0.1-test (1), went to internal testing on 2026-12-05, on
   the owner's yes; the owner installed it from Play on the Galaxy and Pro opened. 1.0 (2), with Play
   Billing, replaced it on 2026-12-17 (the owner's yes), and 1.0 (3), with large text and TalkBack, the
-  same day (the owner's yes). Until the app has
+  same day (the owner's yes). 1.0 (4), with the launcher icon and the large-text fix on narrow phones,
+  followed on 2026-12-19 (the owner's yes). Until the app has
   been set up and reviewed, Play calls it "com.iamjarl.itschoppedyo (unreviewed)", and the store page
   is found only through the "Download test app" link on the tester page (it carries an `ah=` key).
 - App Store screenshots (`appstore/README.md`): `appstore/capture.sh` puts sounds made by

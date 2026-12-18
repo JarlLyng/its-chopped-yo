@@ -19,7 +19,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // One more for every bundle sent to Play: 1 was 0.1-test on internal testing (2026-12-05).
-        versionCode = 3
+        versionCode = 4
         // The same first version as on iOS. Pro is bought through Google Play in every release
         // build (Store.kt), so one bundle serves internal testing and, later, production.
         versionName = "1.0"
