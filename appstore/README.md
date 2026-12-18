@@ -32,3 +32,18 @@ The hub's recipe (`DESIGN.md`, "Recipe for an app repo"), in this repo:
    captions against the hub's `VOICE.md`. Captions are public copy.
 
 `appstore/<version>/` holds one set per release; delete a superseded set, git keeps it.
+
+## Google Play
+
+The Play set uses the same captions and stickers: `appstore/manifest-play.json`, slot
+`android-phone` (1080x1920), into `appstore/1.0/android-phone/`. The raw captures in
+`raw/1.0/android/` come from the Play release build on a Galaxy, with the sounds from
+`make_samples.py` in a folder on the phone and Pro bought. Samsung ignores Android's demo mode, so
+the status bar (the top 100 px there, above the app) is painted black, the app's own background;
+nothing of the app is changed. The phone's folder is deleted afterwards. Compose with:
+
+```bash
+<hub>/.venv/bin/python <hub>/tools/appstore_screenshots.py batch appstore/manifest-play.json
+```
+
+`play/make_graphics.py` makes Play's icon and feature graphic.
