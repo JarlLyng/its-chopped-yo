@@ -203,6 +203,10 @@ as in `specs/audio-processing.md` (v0.3):
 - **One emulator per app** (the hub's `PROJECT_STANDARDS.md` §1): this repo's AVD is
   `ItsChoppedYo_Pixel` on port 5600 (`emulator -avd ItsChoppedYo_Pixel -port 5600`). Send every adb
   command with `-s emulator-5600`, and check `adb -s emulator-5600 emu avd name` first.
+- The Android launcher icon is the same placeholder as iOS, an adaptive vector icon
+  (`res/mipmap-anydpi/ic_launcher.xml`, with a monochrome layer). `play/make_graphics.py` makes Play's
+  512 px icon and 1024x500 feature graphic in `play/1.0/` from the iOS icon and the design system's
+  JetBrains Mono.
 - The Android app: `cd android && ./gradlew :app:installDebug`. Saving uses the system's save
   dialog with the MIME type Android's own table gives for the extension (`audio/x-wav`), or the
   system puts " (1)" after ".wav" when the name is taken. The self-test is in debug builds only.

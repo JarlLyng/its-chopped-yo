@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon, the same placeholder as iOS (Assets.xcassets/AppIcon): a lime pad chopped into
+     four slices on black. The pad is DesignTokens.Palette.Dark.primary; resources can't read the
+     Kotlin tokens, so the values are copied here. Change both together. -->
+<resources>
+    <color name="ic_launcher_background">#000000</color>
+    <color name="ic_launcher_pad">#D0FF00</color>
+</resources>
