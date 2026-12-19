@@ -27,6 +27,12 @@ android {
         // ~/.gradle/gradle.properties, never in this repo). Empty means Sentry never starts.
         val sentryDsn = providers.gradleProperty("sentryDsn").orElse("").get().trim()
         buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "").replace("\"", "")}\"")
+        // The ID of this build's R8 mapping, so Sentry can turn an obfuscated stack trace back into
+        // names once the mapping is uploaded under it. Empty unless bundle-release.sh passes
+        // -PsentryProguardUuid=...; it is the same for every install of a build, so it names no one.
+        val proguardUuid = providers.gradleProperty("sentryProguardUuid").orElse("").get().trim()
+            .filter { it.isLetterOrDigit() || it == '-' }
+        buildConfigField("String", "SENTRY_PROGUARD_UUID", "\"$proguardUuid\"")
     }
 
     // Signing for a bundle to Play, with the owner's upload key, as in WODrounds. The key store
@@ -50,6 +56,13 @@ android {
     buildTypes {
         getByName("release") {
             if (canSign) signingConfig = signingConfigs.getByName("upload")
+            // R8 shrinks, optimizes and obfuscates the release build: Play asks for it (DEX code
+            // optimization, 2026-12-19). The rules that keep the JNI bridge come from :core
+            // (consumer-rules.pro); the SDKs bring their own. The mapping for each bundle is kept by
+            // bundle-release.sh, since Play and Sentry need it to read a stack trace.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 

@@ -216,7 +216,13 @@ as in `specs/audio-processing.md` (v0.3):
   `~/.android/keystores/itschoppedyo-upload.jks` (alias `upload`, PKCS12), its password is in the
   macOS keychain under `itschoppedyo-android-upload`, never printed or written to a file, and the
   DSN comes from `SENTRY_DSN` or `sentry.dsn` in the git-ignored `android/local.properties` (the
-  script stops without a whole one). Without the key, release builds are unsigned, as in CI. Play App
+  script stops without a whole one). Without the key, release builds are unsigned, as in CI. Release
+  builds go through R8 (shrunk, optimized and obfuscated; Play asked for it on 2026-12-19, deadline
+  February 2027). The JNI bridge keeps its names through `core/consumer-rules.pro`; nothing else is
+  found by reflection. The script gives each bundle a new ProGuard UUID (`-PsentryProguardUuid`, read
+  into `BuildConfig.SENTRY_PROGUARD_UUID` and Sentry's `proguardUuid`) and keeps its mapping as
+  `~/.android/mappings/itschoppedyo/<versionCode>-<uuid>-mapping.txt`, outside the repo. Play gets the
+  mapping inside the bundle. Play App
   Signing holds the app signing key. Uploads go through the Play API with the hub's keyless
   `play-publisher` service account, which has access to this app. The Play app exists since
   2026-12-05 (the owner). The first bundle, 0.1-test (1), went to internal testing on 2026-12-05, on
@@ -280,6 +286,9 @@ as in `specs/audio-processing.md` (v0.3):
   - One Sentry project for both platforms, `itschoppedyo` (Error Monitoring only). Xcode Cloud's
     iOS builds get the DSN from the workflow's secret. Build locally without one, so a local
     build sends nothing; an Android build for testers gets its DSN from the owner.
+  - Android release builds are obfuscated, so Sentry shows their stack traces with R8's names until
+    that build's mapping is uploaded under its UUID (`sentry-cli upload-proguard --uuid`). That needs
+    a Sentry auth token, which this repo does not have yet (the owner's decision).
   - The user is `anonymous`. `beforeSend` removes `contexts.device.id` (and on iOS
     `app.device_app_hash`, and the container UUID in frame and image paths).
   - No session replay, screenshots, view hierarchy or tracing.
