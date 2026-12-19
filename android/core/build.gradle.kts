@@ -18,6 +18,8 @@ android {
     defaultConfig {
         minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Rules for the app's R8 build: the JNI bridge must keep its names.
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     sourceSets {

@@ -32,6 +32,8 @@ object Telemetry {
         SentryAndroid.init(context) { options ->
             options.dsn = dsn
             options.environment = if (BuildConfig.DEBUG) "debug" else "production"
+            // Which R8 mapping reads this build's stack traces (bundle-release.sh keeps it).
+            BuildConfig.SENTRY_PROGUARD_UUID.takeIf { it.isNotEmpty() }?.let { options.proguardUuid = it }
             options.isSendDefaultPii = false
             options.tracesSampleRate = null
             // Crash reports only: no sessions, so no session `did` from the installation file.
