@@ -22,14 +22,18 @@ must give the same bytes for the same input and settings.
 - **License:** [MIT](LICENSE), open source.
 - **Price:** free download, Pro as a one-time purchase (the owner, 2026-12-04; the amount is in the
   hub). No subscription, no ads.
-- **Status:** iOS 1.0 is in App Review. The App Store record and the bundle ID
+- **Status:** iOS 1.0 went to App Review and was sent back; the owner answers it. The App Store record and the bundle ID
   `com.iamjarl.itschoppedyo` exist (2026-12-04), and internal TestFlight builds come from Xcode
   Cloud. The owner sent 1.0 (build 8, from `main` de93b3d) and Pro to App Review on 2026-12-17,
   with manual release, so nothing goes live until the owner releases it. The app is free, in every
   country but China mainland (it would need a security assessment and an AIGC declaration there),
   and not offered on Apple silicon Macs or Apple Vision Pro, where it is untested. The Play app with
   the package name `com.iamjarl.itschoppedyo` exists (2026-12-05), with 1.0 (4) on internal testing
-  since 2026-12-19 (large text and TalkBack, as on iOS, and the launcher icon). Nothing is released to the public on either store.
+  since 2026-12-19 (large text and TalkBack, as on iOS, and the launcher icon). The owner sent the
+  same 1.0 (4) to production review on 2026-12-20 (the owner): full rollout in every country
+  and region Play lists, with managed publishing off, so it goes live as soon as Google approves it.
+  The reviewer gets Pro with a one-time promo code (Play's "App access", codes kept outside
+  the repo). Nothing is released to the public on either store yet.
 - **Sister apps:** [It's mono, yo!](https://itsmonoyo.iamjarl.com), [TonVault](https://tonvault.iamjarl.com).
 
 ## Boundaries: work only in this repo
@@ -155,7 +159,7 @@ as in `specs/audio-processing.md` (v0.3):
 - Equal slices and sample chains.
 
 ### Features that do NOT exist (common hallucination targets)
-- No Pro on sale yet on either store: on Google Play the product exists and the owner has bought it as a license tester, but the app is only on internal testing. On iOS the product is in App Review with 1.0; the owner has bought it in the sandbox on TestFlight build 6. Own presets
+- No Pro on sale yet on either store: on Google Play the product exists and the owner has bought it as a license tester, and the app is in production review, so Pro goes on sale with it. On iOS the product went to App Review with 1.0 and waits with it; the owner has bought it in the sandbox on TestFlight build 6. Own presets
   have no free name and no free sample rate: the rate is one from `Presets.customRates`.
 - No choice of input when recording, and no word about USB interfaces in the app or the stores
   until the owner has tested one (the owner's decision, 2026-11-29). Recording takes whatever input
