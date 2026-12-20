@@ -10,10 +10,10 @@ on Android. Both follow one written spec for the audio processing and run the sa
 file prepared on either phone comes out byte for byte the same. Resampling uses
 [libsamplerate](https://github.com/libsndfile/libsamplerate), compiled from the same source on both.
 
-Everything happens on the phone. No account, no cloud, no ads and no tracking. It will be a one-time
+Everything happens on the phone. No account, no cloud, no ads and no tracking. Pro is a one-time
 purchase, no subscription.
 
-**Status:** in development. Nothing is in the App Store or on Google Play yet.
+**Status:** on [Google Play](https://play.google.com/store/apps/details?id=com.iamjarl.itschoppedyo) for Android. The iPhone and iPad version is not in the App Store yet.
 
 ## What's in the repo
 
@@ -57,8 +57,8 @@ with `testdata/expected.json`.
 
 ## The apps
 
-Both apps have the free part of the first version so far. You import one WAV or AIFF file, pick a
-format preset, play the result, and save it to a folder or share it. Pro is not built yet. Settings
+You import one WAV or AIFF file, pick a format preset, play the result, and save it to a folder or
+share it. Pro adds Edit, Slice, Chain, Batch, your own presets and Record (`specs/features.md`). Settings
 has a self-test that converts every test file on the phone and checks each result against the
 reference.
 
