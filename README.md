@@ -19,7 +19,7 @@ purchase, no subscription.
 
 | Folder | What it is |
 |---|---|
-| `specs/` | The audio processing spec, the source of truth for both apps |
+| `specs/` | The audio processing spec, the source of truth for both apps, and notes on the features, building, the stores and privacy |
 | `testdata/` | Generated input files, expected output files and their checksums |
 | `tools/` | The generator and the reference implementation of the spec (Python, standard library only) |
 | `ios/` | The Swift side: `ChoppedCore` and its tests (the package is `Package.swift` at the root), and the app in `ios/App` |
