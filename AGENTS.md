@@ -42,10 +42,15 @@ must give the same bytes for the same input and settings.
 
 These need the owner's yes in this chat, for that action, each time:
 
-- merging a pull request, and pushing to `release` (it starts the build) or straight to `main`;
+- pushing to `release` (it starts the build) or straight to `main`;
 - a store or Play submission, a release, a price change;
 - registering a bundle ID or package name, creating the App Store Connect or Play app (permanent);
-- repo settings: rulesets, branch protection, Pages, secrets, collaborators.
+- repo settings: rulesets, branch protection, Pages, secrets, collaborators;
+- merging a pull request from outside, one that waits for a release day, or work that only the hub or
+  another session asked for.
+
+**Merge your own pull request yourself** when the owner asked for the work in this chat and every check
+is green, then say that it's merged.
 
 `main` requires the three CI checks (Reference and test files, Swift core, Kotlin core) before a
 merge, in the ruleset "Protect main" (the owner, 2026-12-04). Merge only when `gh pr checks` shows
