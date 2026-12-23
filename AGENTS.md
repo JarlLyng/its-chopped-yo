@@ -2,6 +2,11 @@
 
 Quick-start context for developers and AI assistants. The audio spec is `specs/audio-processing.md`.
 
+**Working for the owner?** Read `OWNER_RULES.md` in the private [iamjarl-strategy](https://github.com/JarlLyng/iamjarl-strategy) hub first (on the
+owner's Mac: `../iamjarl-strategy/`). It says how: answer in Danish, one recommendation, who merges, what
+to tell the hub. **Can't open it?** Then you're contributing from outside: `CONTRIBUTING.md` has all you
+need, and the hub's files named below aren't for you.
+
 ## What is It's chopped, yo!?
 
 A phone app that prepares audio files for hardware samplers: record or import, trim, fade,
@@ -30,13 +35,18 @@ must give the same bytes for the same input and settings.
 
 - Commit, push and open pull requests **only in this repo**. Never edit, commit to, push to or
   open a pull request in another IAMJARL repo, and that includes `iamjarl-design`.
-- To ask another repo for something, **open an issue there**. Public repos get findings, never
-  measured numbers. If it is strategic, or not safe in public, it goes to the hub instead.
-- The one place outside this repo you write is this app's own folder in the private hub
-  (`ItsChoppedYo/`). Shared hub files (`PORTFOLIO.md`, the standards, `tools/`) are changed from
-  inside the hub; if one needs changing, open an issue there.
+- A change elsewhere is **an issue there**. Public repos get findings, never plans or measured numbers.
+- Text that isn't public (research, drafts, readouts) is **handed in to the hub**: an issue there, with
+  the file in `to-hub/` here (`git check-ignore to-hub/x` must print the path before you save there).
+  How: the hub's `CONVENTIONS.md`, "Handing in".
 - If a task seems to need a change in another repo, stop, open the issue, and carry on with what
   this repo can do.
+
+## Questions
+
+Ask the hub (rules, stores, domains, plans) or another app's repo (its code) in an issue there, label
+`question`: what you're doing, what you've read, and what you'll do if nobody answers. Carry on with
+that if it's easy to undo. Answer the open `question` issues in this repo when you start work.
 
 ## The owner's word
 
@@ -50,7 +60,11 @@ These need the owner's yes in this chat, for that action, each time:
   another session asked for.
 
 **Merge your own pull request yourself** when the owner asked for the work in this chat and every check
-is green, then say that it's merged.
+is green, then say that it's merged. A merge that touches `docs/` publishes itschoppedyo.iamjarl.com.
+See the deploy go green and read the live page.
+
+**When you finish:** the branch is deleted, the issue closed by the pull request, `CHANGELOG.md` and this
+file match what shipped, and the hub knows when a build is ready or a version is sent, live or rejected.
 
 `main` requires the three CI checks (Reference and test files, Swift core, Kotlin core) before a
 merge, in the ruleset "Protect main" (the owner, 2026-12-04). Merge only when `gh pr checks` shows

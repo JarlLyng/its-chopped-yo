@@ -47,3 +47,6 @@ tools/build/
 
 # The Sentry DSN for local iOS builds (ios/App/Config/Sentry.xcconfig includes it)
 ios/App/Config/Sentry.local.xcconfig
+
+# Text for the private hub waits here until the hub has fetched it
+to-hub/
