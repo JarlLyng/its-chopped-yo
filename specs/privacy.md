@@ -55,6 +55,9 @@ version users get. No feature counts.
   providers are removed). The SDK adds Android's `INTERNET` permission, used only to send a report.
 - The user is `anonymous`. `beforeSend` removes `contexts.device.id` (and on iOS
   `app.device_app_hash`, and the container UUID in frame and image paths).
+- A report keeps the device model and its language, region and time zone. The SDKs add them by
+  themselves: `contexts.culture` and `device.locale` on iOS, `device.locale` and `device.timezone` on
+  Android. They point to no person and no device, and the privacy policy names them.
 - Sample file names and paths are the user's content: replace them with `<path>` in messages,
   exceptions and breadcrumbs.
 - The organization's scrubbing replaces the random parts of Android's `/data/app/` paths with
