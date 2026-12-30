@@ -64,8 +64,17 @@ version users get. No feature counts.
   temperature, charging, orientation, network type and signal strength, VPN, `boot_time`,
   `app_start_time`, `rooted`, `isSideLoaded`, each of the app's permissions with whether it is granted,
   the open activity's name, and breadcrumbs for the app's lifecycle, the network and the battery. The
-  user was `anonymous` and `device.id` was gone. The privacy policy names these. The same reading has
-  not been done on iOS.
+  user was `anonymous` and `device.id` was gone. The privacy policy names these.
+- On iOS (sentry-cocoa 9.32.0, 2026-12-30) a report also has more than the model. Read from a crash of a
+  Release build on an iOS 27 simulator: `app_start_time`, `build_type`, processor type, memory,
+  `low_power_mode`, `rooted`, the kernel version, and breadcrumbs for the app's lifecycle and its
+  screens. The user was `anonymous`, and `device.id` and `device_app_hash` were gone. Read in the SDK's
+  source, since a simulator or a plain crash does not show them: battery level, charging, thermal state,
+  orientation, the hinge of a folding iPhone, processor count, network type, calendar and clock format,
+  and breadcrumbs for taps, battery, rotation, keyboard, screenshots taken, clock changes and the
+  network. The privacy policy names these. Not read from a real iPhone.
+- Both SDKs also report when the app stops responding (`enableAppHangTracking`, `anrEnabled`, both on by
+  default). The app leaves them on, and the privacy policy says so.
 - Sample file names and paths are the user's content: replace them with `<path>` in messages,
   exceptions and breadcrumbs.
 - The organization's scrubbing replaces the random parts of Android's `/data/app/` paths with
