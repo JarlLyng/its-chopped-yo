@@ -12,7 +12,7 @@
     <script type="module" src="/assets/iamjarl-design@v1.38.0/dist/components/ij-nav.js"
       integrity="sha384-PU6O4VohIxLgpo70HW+OJV0J6Y037bUE2d2ZWLw81sC1MR0pg+G0ud8m+4KyZct6"></script>
     <title>Privacy policy · It's chopped, yo!</title>
-    <meta name="description" content="It's chopped, yo! works on your phone or tablet. Your samples never leave it. The only thing it sends is an anonymous crash report, with no ID tied to you or your device.">
+    <meta name="description" content="It's chopped, yo! works on your phone or tablet. Your samples never leave it. It sends anonymous crash reports, and on Android Google's purchase library sends Google a technical log.">
     <link rel="canonical" href="https://itschoppedyo.iamjarl.com/privacy.html">
 </head>
 <body class="ij-page">
@@ -27,7 +27,7 @@
   <main id="main" class="ij-container ij-section">
     <article class="ij-measure ij-stack">
       <h1 class="ij-headline">Privacy policy</h1>
-      <p class="ij-small">Last updated 23 December 2026</p>
+      <p class="ij-small">Last updated 30 December 2026</p>
 
       <p class="ij-lede">It's chopped, yo! is an app for iPhone, iPad and Android that gets audio files ready for hardware samplers. I'm Jarl, and I make it under the name IAMJARL. This page says what the app does with your data.</p>
 
@@ -40,8 +40,13 @@
 
       <h2>Crash reports</h2>
       <p>When the app crashes or hits an error it can't recover from, it sends an anonymous crash report to Sentry, a service that collects crash reports for app makers, so I can find and fix the bug. A report holds where in the app's code it went wrong, the app version, the operating system version, and the device model and its language, region and time zone.</p>
+      <p>On Android a report also holds what the app was doing just before, such as coming to the front, and technical facts about the phone at that moment: its maker and Android build, processor, memory and screen size, how much storage is free, the battery's level and temperature and whether it is charging, the kind and strength of the network connection and whether a VPN is on, when the phone and the app were last started, whether the phone is rooted, whether the app came from a store, which permissions the app has, such as the microphone, and the name of the screen that was open.</p>
       <p>Every copy of the app reports as the same anonymous user, with no installation, device or advertising ID. The only IDs are random ones Sentry creates for a single launch or a single report. They are new every time the app starts and tie nothing to your device or to you. Sample names and file paths are taken out before a report leaves the device. The app sends no usage counts, no session data, no screenshots and nothing about what you make in it.</p>
-      <p>Apple calls this crash data, performance data and other diagnostic data, and Google Play calls it crash logs and diagnostics. None of it is linked to you or used for tracking. Crash reports are the only data the app sends over the internet, which is why the Android app has the internet permission. Sentry's own privacy policy is at <a href="https://sentry.io/privacy/">sentry.io/privacy</a>.</p>
+      <p>Apple calls this crash data, performance data and other diagnostic data, and Google Play calls it crash logs and diagnostics. None of it is linked to you or used for tracking. On iPhone and iPad, crash reports are the only data the app itself sends over the internet. On Android, Google's purchase library also sends the log described below. Those two are why the Android app has the internet permission. Sentry's own privacy policy is at <a href="https://sentry.io/privacy/">sentry.io/privacy</a>.</p>
+
+      <h2>Google's purchase log on Android</h2>
+      <p>The Android app uses Google's purchase library, Play Billing, to sell Pro and to check whether you own it. It connects to Google Play each time the app opens or comes to the front, also if you never buy anything. The library keeps a technical log of its own and sends it to Google, not to me.</p>
+      <p>The log holds the app's name and version, the library's version, what happened and any error, the phone's maker, model and Android build, the Android version, language, country and time zone, the kind of network and your mobile operator's code. It also holds a random number that is new every time the app starts. When I measured it, by opening the app without buying anything, I found no name, account, advertising ID or other fixed ID in it, and nothing about your samples. Like any server, Google's sees your IP address when the log arrives. Google's privacy policy is at <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
 
       <h2>Downloads and purchases</h2>
       <p>The App Store and Google Play handle downloads and the one-time Pro purchase under Apple's and Google's own privacy policies. I don't get your name or your payment details from them.</p>

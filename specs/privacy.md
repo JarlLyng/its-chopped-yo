@@ -1,4 +1,4 @@
-# Privacy: the microphone and crash reports
+# Privacy: the microphone, crash reports and Google's purchase log
 
 The rules are in `AGENTS.md` ("Conventions"). This file has the detail. The app follows the hub's five
 rules and recipe for telemetry (`PROJECT_STANDARDS.md`, "Privacy-first"). Change the privacy policy
@@ -52,12 +52,20 @@ version users get. No feature counts.
 - Crash reports only: no sessions, no tracing, no MetricKit, no session replay, no screenshots, no
   view hierarchy.
 - Android starts Sentry only from `ChoppedApp` (`io.sentry.auto-init` is false and the SDK's start-up
-  providers are removed). The SDK adds Android's `INTERNET` permission, used only to send a report.
+  providers are removed). The SDK adds Android's `INTERNET` permission. A report uses it, and so does
+  Google's purchase log (below).
 - The user is `anonymous`. `beforeSend` removes `contexts.device.id` (and on iOS
   `app.device_app_hash`, and the container UUID in frame and image paths).
 - A report keeps the device model and its language, region and time zone. The SDKs add them by
   themselves: `contexts.culture` and `device.locale` on iOS, `device.locale` and `device.timezone` on
   Android. They point to no person and no device, and the privacy policy names them.
+- On Android a report also has, read from a crash in the 1.0 (5) code (sentry-android 8.64.0, API 36,
+  2026-12-30): maker, Android build and kernel, processor, memory, screen, storage, battery level and
+  temperature, charging, orientation, network type and signal strength, VPN, `boot_time`,
+  `app_start_time`, `rooted`, `isSideLoaded`, each of the app's permissions with whether it is granted,
+  the open activity's name, and breadcrumbs for the app's lifecycle, the network and the battery. The
+  user was `anonymous` and `device.id` was gone. The privacy policy names these. The same reading has
+  not been done on iOS.
 - Sample file names and paths are the user's content: replace them with `<path>` in messages,
   exceptions and breadcrumbs.
 - The organization's scrubbing replaces the random parts of Android's `/data/app/` paths with
@@ -66,7 +74,29 @@ version users get. No feature counts.
   build's mapping is uploaded under its UUID (`sentry-cli upload-proguard --uuid`). That needs a Sentry
   auth token, which this repo does not have yet (the owner's decision).
 
-### Disclosure
+## Google's purchase log (Android)
+
+The Play Billing Library (9.2.1) logs to Google by itself, through `com.google.android.datatransport`.
+Nothing in this repo asks it to. Measured on 2026-12-30 with the 1.0 (5) code, built with R8 and
+without a DSN, on an emulator (API 36) without Play's billing service:
+
+- `MainActivity.onResume` calls `store.refreshNow()`, which connects to Google Play. The library then
+  writes events (`PLAY_BILLING_LIBRARY`) to the app's database
+  `com.google.android.datatransport.events`, at every start, with no purchase.
+- A scheduled job (`JobInfoSchedulerService`) posts them to `firebaselogging.googleapis.com`. The
+  server answered 200, and the sent events left the database.
+- An event holds the package name, `versionCode`, the library's version, the error text, brand, maker,
+  model, device, hardware, build ID and fingerprint, the Android version, language, country, time zone
+  offset, network type and the operator's code (MCC and MNC).
+- It also holds a random 64-bit number, made with the billing client. It was new at each of three
+  starts and the same while one start lasted, so it ties together one start, not a phone.
+- No account, advertising ID, installation ID or file name was seen in it.
+- **Not measured:** a phone with a working billing service, a purchase or a restore.
+
+Measure again when the billing library is upgraded. The database can be read on an emulator with
+`adb root`, and `setprop log.tag.TRuntime.CctTransportBackend VERBOSE` shows the upload in `logcat`.
+
+## Disclosure
 
 `PrivacyInfo.xcprivacy` (`ios/App/ItsChoppedYo/`, with the app's own UserDefaults reason, CA92.1), the
 privacy policy and Play Data safety name crash data, performance data and other diagnostic data
